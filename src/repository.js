@@ -1,10 +1,11 @@
+import { readHistory } from './history.js'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { analyze, supported } from './analyze.js'
 
 const fileLimit = 512 * 1024,
   totalLimit = 8 * 1024 * 1024
-export function scan(dir) {
+export function scan(dir, { history } = {}) {
   const git = (args, input) =>
     execFileSync('git', args, {
       cwd: dir,
@@ -13,7 +14,7 @@ export function scan(dir) {
       stdio: ['pipe', 'pipe', 'pipe'],
     })
   const rev = git(['rev-parse', '--verify', 'HEAD^{commit}']).toString().trim()
-  const list = git(['ls-tree', '-r', '-l', '-z', rev]).toString().split('\0')
+  const list = git(['ls-tree', '--full-tree', '-r', '-l', '-z', rev]).toString().split('\0')
   let bytes = 0
   const items = [],
     skipped = []
@@ -71,5 +72,12 @@ export function scan(dir) {
   } catch {
     /* local-only repo */
   }
-  return { name: path.basename(path.resolve(dir)), rev, github, skipped, ...analyze(sources) }
+  return {
+    name: path.basename(path.resolve(dir)),
+    rev,
+    github,
+    skipped,
+    ...analyze(sources),
+    history: readHistory(git, rev, history),
+  }
 }
