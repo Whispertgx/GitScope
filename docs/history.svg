@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="322" viewBox="0 0 960 322" role="img" aria-labelledby="title desc">
+  <title id="title">GitScope · 15ca423 → 55ad485</title>
+  <desc id="desc">12 次提交共改动 12 个文件。ui/viewer.js 增加 95 行、删除 26 行。节选展示导入标签页的加入。</desc>
+  <style>
+    text{font:15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#b9c9d0}
+    .strong{font-size:18px;font-weight:600;fill:#f5f8fa}
+    .add{fill:#abf1c9}
+    .del{fill:#ffbaa8}
+    .muted{fill:#97adb8}
+  </style>
+  <rect width="960" height="322" rx="12" fill="#15212a"/>
+  <text x="28" y="38" class="strong">GitScope</text>
+  <text x="152" y="37">15ca423  →  55ad485</text>
+  <text x="931" y="37" text-anchor="end">12 commits  /  12 files</text>
+  <g fill="#91cead">
+    <rect x="28" y="57" width="68" height="89" rx="2"/>
+    <rect x="104" y="129" width="68" height="13" rx="2"/>
+    <rect x="180" y="142" width="68" height="3" rx="1"/>
+    <rect x="256" y="109" width="68" height="37" rx="2"/>
+    <rect x="332" y="136" width="68" height="9" rx="1"/>
+    <rect x="408" y="140" width="68" height="4" rx="1"/>
+    <rect x="484" y="103" width="68" height="43" rx="2"/>
+    <rect x="560" y="115" width="68" height="24" rx="1" fill="#c6ffdc"/>
+    <rect x="636" y="144" width="68" height="1"/>
+    <rect x="712" y="144" width="68" height="1"/>
+    <rect x="788" y="132" width="68" height="7" rx="1"/>
+    <rect x="864" y="130" width="68" height="9" rx="1"/>
+  </g>
+  <path stroke="#ffbaa8" d="M104 144.5h68M180 145.5h68M332 145.5h68M408 145h68M636 145.5h68M712 145.5h68"/>
+  <path stroke="#ffbaa8" stroke-width="7" d="M560 142.5h68M788 142.5h68M864 142.5h68"/>
+  <path stroke="#ffbaa8" stroke-width="3" d="M104 144.5h68"/>
+  <path stroke="#55717b" d="M28 147h904"/>
+  <path stroke="#abf1c9" fill="none" d="M555 110h78v41h-78z"/>
+  <text x="28" y="183" class="strong">ui/viewer.js</text>
+  <text x="196" y="183" class="add">+95</text>
+  <text x="246" y="183" class="del">−26</text>
+  <text x="594" y="183" text-anchor="middle" class="add">15fe007</text>
+  <rect x="22" y="202" width="916" height="34" fill="#432e30"/>
+  <rect x="22" y="236" width="916" height="34" fill="#1c4037"/>
+  <g xml:space="preserve">
+    <text x="36" y="224" class="del">33      −  const tabs = ['whole', 'outline', 'ref', 'unknown']</text>
+    <text x="36" y="258" class="add">    39  +  const tabs = ['whole', 'outline', 'ref', 'unknown', 'imports']</text>
+    <text x="36" y="292" class="muted">34  40     function filter() {</text>
+  </g>
+</svg>
