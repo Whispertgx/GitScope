@@ -125,6 +125,45 @@ class Project:
         return calls, unresolved
 
 
+def decisions(body):
+    """Count decisions in this body only, preserving the source of each point."""
+    points = []
+    pending = list(body)
+    kinds = {
+        ast.If: "if",
+        ast.IfExp: "if…else",
+        ast.For: "for",
+        ast.AsyncFor: "async for",
+        ast.While: "while",
+        ast.ExceptHandler: "except",
+    }
+
+    def add(node, kind):
+        points.append(dict(line=node.lineno, kind=kind))
+
+    while pending:
+        node = pending.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if type(node) in kinds:
+            add(node, kinds[type(node)])
+        elif isinstance(node, ast.BoolOp):
+            for operand in node.values[1:]:
+                add(operand, "and" if isinstance(node.op, ast.And) else "or")
+        elif isinstance(node, ast.comprehension):
+            add(node.target, "for")
+            for condition in node.ifs:
+                add(condition, "if")
+        elif isinstance(node, ast.match_case):
+            # A bare capture or wildcard cannot fail.
+            if not (isinstance(node.pattern, ast.MatchAs) and node.pattern.pattern is None):
+                add(node.pattern, "case")
+            if node.guard:
+                add(node.guard, "if")
+        pending.extend(ast.iter_child_nodes(node))
+    return sorted(points, key=lambda point: point["line"])
+
+
 class Index(ast.NodeVisitor):
     def __init__(self, project, path, text):
         self.project = project
@@ -234,7 +273,10 @@ class Index(ast.NodeVisitor):
             kind=kind if name else "anonymous",
             **self.position(node),
         )
-        self.routines.append(routine)
+        points = decisions(body)
+        self.routines.append(
+            dict(routine, endLine=node.end_lineno, complexity=1 + len(points), decisions=points)
+        )
         if name:
             self.symbols.append(routine)
             outer.bind(name, identifier)
