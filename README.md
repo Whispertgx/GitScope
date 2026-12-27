@@ -1,12 +1,18 @@
 # GitScope
 
-把一次 Git 提交做成一份可以离线打开的源码地图。先看文件之间怎么引用，再选一个函数，沿着调用关系读到具体的那一行。
+把一次 Git 提交做成一份可以离线打开的源码地图。选一个文件看它引用了谁，选一个函数看谁调用了它。每条线都能点回代码。
 
-![GitScope 自己的调用图。scan 调用 analyze，analyze 又调用 extract、resolve 和 linkCalls](docs/calls.svg)
+![WaveLink 的模块导入指向包入口，函数调用则指向 baseband.py 中的定义](docs/calls.svg)
 
-## 用 GitScope 读 GitScope
+## 一条导入，两个去处
 
-准备好 Git、Node.js 22 或更新版本和 npm，运行下面四条命令。
+[WaveLink 的回环示例](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/examples/noiseless_loopback.py#L4-L13) 在第 4 行从 `wavelink` 导入 `ofdm_modulate`，第 11 行用它生成采样数据。如果只沿着导入语句走，第一站是 [包入口](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/src/wavelink/__init__.py#L3)。真正做计算的函数在 [baseband.py 第 34 行](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/src/wavelink/baseband.py#L34)。
+
+GitScope v0.3 把这两条路径分开显示。「文件引用」保留包入口，「函数调用」沿着显式转导出找到定义。上图把两个视图放到了一起。
+
+## 在本机试一遍
+
+需要 Git、Node.js 22+ 和 npm。分析含 `.py` 的仓库还需要 Python 3.10+，只用标准库，无需安装被分析项目的依赖。
 
 ```sh
 git clone https://github.com/Whispertgx/GitScope.git
@@ -15,40 +21,42 @@ npm ci --ignore-scripts
 node src/cli.js .
 ```
 
-用浏览器打开 **`dist/index.html`**。按 `/` 搜索 `analyze`，回车进入调用图。默认隐藏测试文件，能看到上图中的四条线。
+用浏览器打开 **`dist/index.html`**。这份报告分析的是 GitScope 自己。
 
-1. 点左边的 `scan`。在 [repository.js](src/repository.js) 里，GitScope 把读到的源码交给了 `analyze(sources)`。
-2. 点右边的 `linkCalls`。下方显示 [analyze.js](src/analyze.js) 里合并结果的那一行。点节点上的 ↗，就能接着读 [calls.js](src/calls.js) 里如何查找调用目标。
-3. 点中间的函数看定义。用 ← 返回上一步，或切换到「文件引用」查看整个文件的上下游。
+- 选 Python，按 `/` 搜索 `Index.import_item` 并回车。左边的两个方法分别处理 `import` 和 `from … import …`。点右边的 `Index.position` 看它怎样记录行列。
+- 切回 JavaScript，搜索 `analyze`。点 `linkCalls` 看调用位置，点 ↗ 继续到 [calls.js](src/calls.js)，用 ← 回到上一步。
+- 在图中央点函数名看定义。勾选「显示测试文件」可以把测试里的调用也纳入图中。
 
-## 同一个函数，为什么只有一条线？
-
-在 [FieldLab 的 benchmark](https://github.com/Whispertgx/FieldLab/blob/a4e34f88126e6b26c2556901e89a97958a23ac66/engine.js#L88-L99) 里，第一次调用 `sim.advance(24)` 做预热，第二次调用 `sim.advance(steps)` 才计时。图中两处调用指向同一个方法。选中 `Simulation.advance` 后，点下方的 `L90:5` 和 `L94:7` 就能对照原文。这里的数字是行号和列号，循环里的调用也只记一个位置。
-
-要复现这个例子，可以把 FieldLab 和 GitScope 放在同一层目录，在 GitScope 里运行以下命令。
+要复现上面的 WaveLink 示例，可以在 GitScope 目录中运行以下命令。已有本地仓库时，直接把它的路径传给最后一条命令。
 
 ```sh
-git clone https://github.com/Whispertgx/FieldLab.git ../FieldLab
-npm run demo
+git clone https://github.com/Whispertgx/wavelink.git ../wavelink
+node src/cli.js ../wavelink .
 ```
 
-也可以把任意几个本地仓库的路径传给 `node src/cli.js ../one ../two .`，生成后从顶部切换。每次生成会覆盖当前目录的 `dist/index.html`。
+刷新报告，选 `noiseless_loopback.py`。打开「导入」，点 `ofdm_modulate` 定位到第 4 行第 39 列。再切到「函数调用」，选 `main`，点右侧的 `ofdm_modulate` 查看第 11 行的调用。上图对应 WaveLink 提交 `adcd1c7`，其他版本的行号可能不同。
 
-## 图里的线从哪里来
+## 怎么读图
 
-| 视图     | 分析内容                                                                                                                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------- |
-| 文件引用 | 本地 import、再导出、require、动态导入的字面量路径，以及 Worker、importScripts、HTML 脚本和样式表                         |
-| 函数调用 | 作用域内的直接调用、稳定别名、具名和默认导入、命名空间、显式转导出、常见 CommonJS 写法、对象方法、this、可追溯的 new 实例 |
-| 未定位   | 外部包、内置 API、参数传入的函数、动态属性和其他无法关联到定义的调用。每项都可打开原文                                    |
+| 视图     | 能查到什么                                                                       |
+| -------- | -------------------------------------------------------------------------------- |
+| 文件引用 | 仓库内的直接依赖。Python 按导入项计数，一行导入四个名字会保留四个位置。          |
+| 导入     | 当前 Python 文件的导入项、别名和模块路径。点一行看原文，点 ↗ 打开本地模块。     |
+| 函数调用 | 直接调用方和被调用方。同一对函数之间的多次调用共用一条线，点行列号可以逐处切换。 |
+| 未定位   | 内置函数、外部库和无法确定目标的调用。保留源码位置，便于自己判断。               |
 
-[分析器](src/analyze.js) 用 Babel 解析 JS、TS、JSX 和 TSX，用 parse5 读取 HTML。每段内联脚本独立分析。每个函数都有独立编号，同名函数按词法作用域区分。匿名回调里的调用归到回调本身。收集完所有文件的定义和导出后，再连接跨文件的调用。
+图里统计的是源码位置。循环里的调用只记一次。行和列从 1 开始，列按浏览器的 UTF-16 单元计算。识别到 GitHub 的 `origin` 时，源码面板会链接到这次提交的对应行。
 
-**读图时要留意静态分析的边界。** 把函数传给 `map` 不会自动画出调用线。运行时替换方法、继承、复杂别名、通配转导出和构建配置都可能造成遗漏或误判。Worker 路径按声明文件目录估算。图中没有调用方的函数仍可能被外部代码调用。解析失败或路径缺失可在「索引说明」中查看。
+## 解析范围
+
+[Python 分析器](src/python.py) 用 `ast` 收集作用域、导入和定义，再解析调用。它识别仓库根目录和 `src/` 下的模块、相对导入、别名、包入口、显式转导出、嵌套函数、异步函数、类方法和可追溯的实例。模块重名或绑定被重复改写时会保留不确定性。动态导入、通配导入展开、继承分派、装饰器改写及自定义模块搜索路径不在本版范围内。解析语法以本机 Python 版本为准。
+
+[网页与脚本分析器](src/analyze.js) 使用 Babel 和 parse5 读取 JS、TS、JSX、TSX 和 HTML。支持常见 ES 模块、CommonJS、Worker 和内联脚本。Worker 路径按声明文件所在目录估算。构建别名、运行时拼接的路径和 CSS 内部依赖没有展开。
 
 ## 数据与测试
 
-- 仅读取本地 Git 的 HEAD 快照，不执行目标项目。未提交修改、未跟踪文件和符号链接不会进入报告。
-- **报告包含入选文件的完整源码**，分享前请检查权限。`dist/` 默认不进 Git。报告无需服务器，只有点击 GitHub 链接才会打开外部页面。
-- 跳过依赖、常见构建目录、压缩版 .min.js、二进制文件和超过 512 KiB 的文件。单仓库上限为 1,500 个候选文件、8 MiB。
-- 运行 `npm test` 检查作用域、跨文件解析、循环引用、行列定位、Git 快照和 HTML 转义。测试使用临时仓库，不依赖 FieldLab。
+- 只读取 [Git HEAD 快照](src/repository.js)，不执行目标代码。未提交的修改、未跟踪文件和符号链接不参与分析。使用 UTF-8 源文件。
+- 默认调用 `python3`，Windows 上调用 `python`。需要指定解释器时可设置环境变量 `GITSCOPE_PYTHON`。纯前端仓库无需 Python。
+- 跳过常见依赖、虚拟环境和构建目录、二进制文件、压缩版 .min.js 及超过 512 KiB 的文件。单仓库最多读取 1,500 个候选文件、合计 8 MiB。解析和路径提示见「索引说明」。
+- **报告包含完整源码**，分享前请检查权限。每次生成都会覆盖当前目录下的 `dist/index.html`，该目录默认不进 Git。
+- `npm test` 运行测试，使用临时仓库，不依赖 WaveLink 或 FieldLab。若上一级目录有 FieldLab，可用 `npm run demo` 同时查看 FieldLab 和 GitScope。
