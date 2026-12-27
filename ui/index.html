@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>GitScope · 源码地图</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#b4f2cb" />
+          <path d="M10 9v14m0-5c0-5 12 0 12-8" stroke="#18231f" stroke-width="2.3" />
+          <g fill="#18231f">
+            <circle cx="10" cy="8" r="3" />
+            <circle cx="10" cy="24" r="3" />
+            <circle cx="22" cy="9" r="3" />
+          </g>
+        </svg>
+        GitScope
+      </div>
+      <div class="project">
+        <select id="repo" aria-label="选择仓库"></select>
+        <span id="rev"></span>
+      </div>
+      <button id="about">索引说明</button>
+    </header>
+    <div id="layout">
+      <aside>
+        <div class="row">
+          <h2>文件与符号</h2>
+          <span id="total"></span>
+        </div>
+        <label class="search">
+          <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="m12 12 5 5" />
+          </svg>
+          <input
+            type="search"
+            id="query"
+            aria-label="搜索文件或符号"
+            placeholder="搜索文件或符号"
+          />
+          <kbd>/</kbd>
+        </label>
+        <label class="tests">
+          <input type="checkbox" id="tests" />
+          显示测试文件
+        </label>
+        <div id="list"></div>
+      </aside>
+      <main>
+        <div class="row title">
+          <div class="row">
+            <button id="back" aria-label="返回上一步" title="返回上一步">←</button>
+            <h1 id="title"></h1>
+          </div>
+          <div class="row controls">
+            <div class="switch" role="group" aria-label="关系图类型">
+              <button id="fileMap">文件引用</button>
+              <button id="callMap">函数调用</button>
+            </div>
+            <select id="routine" aria-label="选择函数" hidden></select>
+          </div>
+        </div>
+        <section id="map" aria-label="文件直接依赖关系">
+          <div class="row maphead">
+            <span id="left-label"></span>
+            <span id="right-label"></span>
+          </div>
+          <div class="graph-scroll">
+            <div id="graph">
+              <svg id="wires" aria-hidden="true"></svg>
+              <div id="left"></div>
+              <div id="focus"></div>
+              <div id="right"></div>
+            </div>
+          </div>
+          <div class="row mapfoot">
+            <span id="meta"></span>
+            <span>点节点看源码　↗ 继续展开</span>
+          </div>
+        </section>
+        <div id="trail" aria-label="浏览历史"></div>
+        <section class="evidence">
+          <div class="row head">
+            <div class="row">
+              <button class="tab" id="ref">引用位置</button>
+              <button class="tab" id="outline">符号列表</button>
+              <button class="tab" id="whole">文件源码</button>
+              <button class="tab" hidden id="unknown">未定位</button>
+            </div>
+            <a id="permalink" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </div>
+          <div id="proof"></div>
+        </section>
+      </main>
+    </div>
+    <dialog id="details">
+      <div class="row">
+        <h2>索引说明 · v0.2</h2>
+        <button id="close">关闭</button>
+      </div>
+      <div id="stats"></div>
+      <p>
+        从本地 Git 提交读取 JS、TS、HTML 和 CSS
+        文件。选「函数调用」查看直接调用方和被调用方。点中间节点看定义，点两侧看调用位置。多次调用可以逐处切换。
+      </p>
+      <p>
+        图中只显示静态分析能关联的目标。内置函数、外部包和接收者不明的方法会留在「未定位」中。匿名回调单独计入，图中不推断执行次数。运行时拼接的路径、构建别名和
+        CSS 内部依赖未展开。Worker 的相对路径按声明文件所在目录估算。
+      </p>
+      <p>此报告包含源码。分享前请检查仓库内容和访问权限。</p>
+      <div id="issues"></div>
+    </dialog>
+    <script src="viewer.js"></script>
+  </body>
+</html>
