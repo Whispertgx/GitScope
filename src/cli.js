@@ -1,3 +1,4 @@
+import { depthOf, defaultDepth } from './history.js'
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { scan } from './repository.js'
@@ -5,12 +6,24 @@ import { scan } from './repository.js'
 const args = process.argv.slice(2)
 if (!args.length || args.includes('--help')) {
   console.log(
-    'node src/cli.js <local-git-repo> [other-repo ...]\nReports include local source code. Do not publish without review.',
+    'node src/cli.js [--history 0..500] <local-git-repo> [other-repo ...]\nDefault: 100 first-parent commits. Use 0 to exclude history.\nReports can include previous source, author names and commit titles. Review before sharing.',
   )
 } else {
   try {
     const repos = []
-    for (const dir of args) repos.push(scan(dir))
+    let history = defaultDepth
+    const dirs = []
+    for (let i = 0; i < args.length; i++) {
+      if (args[i] === '--history') history = depthOf(args[++i])
+      else if (args[i].startsWith('--history=')) history = depthOf(args[i].slice(10))
+      else if (args[i] === '--') {
+        dirs.push(...args.slice(i + 1))
+        break
+      } else if (args[i].startsWith('--')) throw Error('未知选项 ' + args[i])
+      else dirs.push(args[i])
+    }
+    if (!dirs.length) throw Error('请指定本地 Git 仓库')
+    for (const dir of dirs) repos.push(scan(dir, { history }))
     const ui = (name) => readFileSync(new URL('../ui/' + name, import.meta.url), 'utf8')
     const data = JSON.stringify(repos).replaceAll('<', '\\u003c')
     const template = ui('index.html')
@@ -24,7 +37,9 @@ if (!args.length || args.includes('--help')) {
         () =>
           '<script type="application/json" id="data">' +
           data +
-          '</script><script>' +
+          '</script><script type="module">' +
+          ui('history.js') +
+          '\n' +
           ui('viewer.js') +
           '</script>',
       )
@@ -34,6 +49,7 @@ if (!args.length || args.includes('--help')) {
       console.log(
         r.name,
         r.rev.slice(0, 7),
+        (r.history?.commits.length ?? 0) + ' commits',
         r.files.length + ' files',
         r.edges.length + ' references',
         r.calls.length + ' linked calls',
