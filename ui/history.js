@@ -127,10 +127,9 @@ export function compactRows(rows) {
   return result
 }
 
-export function mountHistory({ $, el, button, repo, files, active, reveal, wires }) {
+export function mountHistory({ $, el, button, repo, files, active, reveal, showView, tracks }) {
   const data = repo.history
   const commits = data?.commits ?? []
-  const tracks = historyTracks(commits)
   const byId = new Map(tracks.map((t) => [t.id, t]))
   const live = new Map(tracks.filter((t) => !t.deleted).map((t) => [t.path, t]))
   const label = (c) => c.sha.slice(0, 7)
@@ -150,12 +149,8 @@ export function mountHistory({ $, el, button, repo, files, active, reveal, wires
   const scale = Math.max(1, ...metrics.map((m) => m.add + m.del))
   const statuses = { A: '新增', D: '删除', M: '修改', R: '改名', T: '类型变更' }
   function switchView(open) {
-    $('layout').hidden = open
-    $('history').hidden = !open
-    $('explore').setAttribute('aria-pressed', String(!open))
-    $('timeline').setAttribute('aria-pressed', String(open))
+    showView(open ? 'history' : 'layout')
     if (open) render()
-    else wires()
   }
   function fileHistory(path) {
     const t = live.get(path)
