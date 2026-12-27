@@ -31,6 +31,7 @@
       <nav class="views" aria-label="浏览模式">
         <button id="explore">源码地图</button>
         <button id="timeline">提交历史</button>
+        <button id="review">代码质量</button>
       </nav>
       <button id="about">索引说明</button>
     </header>
@@ -75,6 +76,7 @@
               <button id="callMap">函数调用</button>
             </div>
             <select id="routine" aria-label="选择函数" hidden></select>
+            <button class="q-link" id="function-quality" hidden></button>
           </div>
         </div>
         <section id="map" aria-label="文件直接依赖关系">
@@ -172,9 +174,54 @@
         </section>
       </div>
     </section>
+    <section id="quality" hidden aria-label="代码质量">
+      <div class="q-overview">
+        <div class="row">
+          <h2>圈复杂度分布</h2>
+          <label class="tests">
+            <input type="checkbox" id="quality-tests" />
+            包含测试文件
+          </label>
+        </div>
+        <div id="quality-bands" role="group" aria-label="筛选分析结果"></div>
+        <div id="quality-scope"></div>
+      </div>
+      <div class="q-grid">
+        <section class="q-browser">
+          <div class="row q-tools">
+            <label class="search">
+              <input type="search" id="quality-query" aria-label="搜索质量分析结果" />
+              <kbd>/</kbd>
+            </label>
+            <select id="quality-sort" aria-label="函数排序">
+              <option value="complexity">复杂度降序</option>
+              <option value="span">行数降序</option>
+              <option value="touches">文件改动降序</option>
+            </select>
+            <span id="quality-count" class="count" aria-live="polite"></span>
+          </div>
+          <div id="quality-labels" class="q-row">
+            <span>函数 / 所在文件</span>
+            <span>复杂度</span>
+            <span>行数</span>
+            <span>文件改动</span>
+          </div>
+          <div id="quality-list"></div>
+          <div id="quality-pages" class="row">
+            <button class="q-link" id="quality-prev">上一页</button>
+            <span id="quality-page" class="count"></span>
+            <button class="q-link" id="quality-next">下一页</button>
+          </div>
+        </section>
+        <section id="quality-detail" aria-label="指标明细"></section>
+      </div>
+      <p class="q-note">
+        行数按定义首尾计算，包含空行、注释和内层函数。复杂度只计算本函数的判断。文件改动按提交次数计算，含新增和改名。计数规则见「索引说明」。
+      </p>
+    </section>
     <dialog id="details">
       <div class="row">
-        <h2>索引说明 · v0.4</h2>
+        <h2>索引说明 · v0.5</h2>
         <button id="close">关闭</button>
       </div>
       <div id="stats"></div>
@@ -197,6 +244,13 @@
         报告可能包含已删除的代码、提交标题和作者姓名。分享前请检查内容和权限。用
         <code>--history 0</code>
         可关闭历史收录。
+      </p>
+      <p>
+        每个函数从 1 开始，条件分支、循环、异常处理分支、短路运算和非默认分支各加 1。Python
+        推导式中的循环和筛选也计入。内层函数单独计算。多行表达式按对应语法节点定位。筛选阈值仅供排查。
+      </p>
+      <p>
+        循环依赖按当前范围内能互相到达的文件分组，包含已解析的类型引用和动态导入。解析失败或路径无法定位时，结果可能不完整。
       </p>
       <div id="issues"></div>
     </dialog>
