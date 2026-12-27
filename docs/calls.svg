@@ -1,36 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 296" role="img" aria-labelledby="title desc">
-  <title id="title">GitScope · analyze()</title>
-  <desc id="desc">scan 调用 analyze。analyze 调用 extract、resolve 和 linkCalls。第 188 行返回合并后的结果。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="312" viewBox="0 0 960 312" role="img" aria-labelledby="title desc">
+  <title id="title">WaveLink · ofdm_modulate</title>
+  <desc id="desc">The import points to the package. The call points to the definition in baseband.py.</desc>
   <defs>
     <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#32404b"/></pattern>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L9 5 0 10" fill="none" stroke="#96bbae" stroke-width="2"/></marker>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L9 5 0 10" fill="none" stroke="#abf1c9" stroke-width="2"/></marker>
     <style>
-      text{font-family:ui-monospace,Consolas,monospace;fill:#b9c9d0;font-size:14px}
-      .fn{fill:#f3f7fa;font-size:18px;font-weight:600}
+      text{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;fill:#b9c9d0;font-size:15px}
+      .fn{fill:#f3f7fa;font-size:20px;font-weight:600}
       .ink{fill:#14392d}
+      .accent{fill:#abf1c9}
+      .small{font-size:13px}
     </style>
   </defs>
-  <rect width="920" height="296" rx="12" fill="#15212a"/>
-  <rect width="920" height="296" rx="12" fill="url(#dots)"/>
-  <g fill="none" stroke="#6f919e" stroke-width="2" marker-end="url(#arrow)">
-    <path d="M248 123H347"/>
-    <path d="M568 123C620 123 616 48 668 48"/>
-    <path d="M568 123H668"/>
-    <path d="M568 123C620 123 616 198 668 198" stroke="#abf1c9"/>
+  <rect width="960" height="312" rx="12" fill="#15212a"/>
+  <rect width="960" height="312" rx="12" fill="url(#dots)"/>
+  <text x="32" y="38" class="fn">wavelink</text>
+  <text x="149" y="38">/ examples/noiseless_loopback.py</text>
+  <text x="928" y="37" text-anchor="end" class="small">adcd1c7</text>
+  <g fill="none" stroke="#abf1c9" stroke-width="2" marker-end="url(#arrow)">
+    <path d="M332 144C460 144 442 96 576 96"/>
+    <path d="M332 150C460 150 442 196 576 196"/>
   </g>
-  <g fill="#20313d" stroke="#455867">
-    <rect x="28" y="92" width="220" height="62" rx="8"/>
-    <rect x="350" y="92" width="218" height="62" rx="8" fill="#abf1c9" stroke="#abf1c9"/>
-    <rect x="672" y="17" width="220" height="62" rx="8"/>
-    <rect x="672" y="92" width="220" height="62" rx="8"/>
-    <rect x="672" y="167" width="220" height="62" rx="8" fill="#22443e" stroke="#abf1c9"/>
-  </g>
-  <text x="44" y="118" class="fn">scan</text><text x="44" y="141">repository.js · L7</text>
-  <text x="366" y="118" class="fn ink">analyze</text><text x="366" y="141" class="ink">analyze.js · L160</text>
-  <text x="688" y="43" class="fn">extract</text><text x="688" y="66">analyze.js · L86</text>
-  <text x="688" y="118" class="fn">resolve</text><text x="688" y="141">analyze.js · L143</text>
-  <text x="688" y="193" class="fn">linkCalls</text><text x="688" y="216">calls.js · L252</text>
-  <rect x="28" y="245" width="864" height="34" rx="5" fill="#0e181e"/>
-  <text x="44" y="267">analyze.js:188</text>
-  <text x="194" y="267">return { files, edges, issues, ...<tspan fill="#abf1c9" font-weight="bold">linkCalls</tspan>(sites, modules) }</text>
+  <rect x="32" y="103" width="300" height="88" rx="9" fill="#abf1c9"/>
+  <rect x="580" y="58" width="348" height="76" rx="9" fill="#20313d" stroke="#587181"/>
+  <rect x="580" y="158" width="348" height="76" rx="9" fill="#22443e" stroke="#abf1c9"/>
+  <text x="52" y="139" class="fn ink">main()</text><text x="52" y="168" class="ink">noiseless_loopback.py · L7</text>
+  <text x="386" y="94" class="accent">import · L4</text>
+  <text x="386" y="211" class="accent">call · L11</text>
+  <text x="600" y="90" class="fn">wavelink</text><text x="600" y="115">src/wavelink/__init__.py</text>
+  <text x="600" y="190" class="fn">ofdm_modulate()</text><text x="600" y="215">src/wavelink/baseband.py · L34</text>
+  <rect x="32" y="252" width="896" height="40" rx="6" fill="#0d181e"/>
+  <text x="54" y="277">11</text>
+  <text x="111" y="277">samples = <tspan class="accent" font-weight="bold">ofdm_modulate</tspan>(grid, cp_len=16)</text>
 </svg>
