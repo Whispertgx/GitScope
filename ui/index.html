@@ -49,10 +49,13 @@
           />
           <kbd>/</kbd>
         </label>
-        <label class="tests">
-          <input type="checkbox" id="tests" />
-          显示测试文件
-        </label>
+        <div class="filters">
+          <select id="language" aria-label="按语言筛选"></select>
+          <label class="tests">
+            <input type="checkbox" id="tests" />
+            显示测试文件
+          </label>
+        </div>
         <div id="list"></div>
       </aside>
       <main>
@@ -93,6 +96,7 @@
             <div class="row">
               <button class="tab" id="ref">引用位置</button>
               <button class="tab" id="outline">符号列表</button>
+              <button class="tab" hidden id="imports">导入</button>
               <button class="tab" id="whole">文件源码</button>
               <button class="tab" hidden id="unknown">未定位</button>
             </div>
@@ -104,17 +108,21 @@
     </div>
     <dialog id="details">
       <div class="row">
-        <h2>索引说明 · v0.2</h2>
+        <h2>索引说明 · v0.3</h2>
         <button id="close">关闭</button>
       </div>
       <div id="stats"></div>
       <p>
-        从本地 Git 提交读取 JS、TS、HTML 和 CSS
+        从本地 Git 提交读取 Python、JS、TS、HTML 和 CSS
         文件。选「函数调用」查看直接调用方和被调用方。点中间节点看定义，点两侧看调用位置。多次调用可以逐处切换。
       </p>
       <p>
         图中只显示静态分析能关联的目标。内置函数、外部包和接收者不明的方法会留在「未定位」中。匿名回调单独计入，图中不推断执行次数。运行时拼接的路径、构建别名和
         CSS 内部依赖未展开。Worker 的相对路径按声明文件所在目录估算。
+      </p>
+      <p>
+        Python
+        的「导入」显示语句指向的模块。调用图会继续查找包里转导出的定义。语言和测试筛选同时影响文件列表和图中的连线。
       </p>
       <p>此报告包含源码。分享前请检查仓库内容和访问权限。</p>
       <div id="issues"></div>
