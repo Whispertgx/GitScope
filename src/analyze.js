@@ -2,10 +2,12 @@ import { collectCalls, linkCalls } from './calls.js'
 import { parse as parseJS } from '@babel/parser'
 import { parse as parseHTML } from 'parse5'
 import path from 'node:path/posix'
+import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 
 const extensions = ['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx', '.mts', '.cts']
 export const supported = (file) =>
-  [...extensions, '.html', '.htm', '.css'].includes(path.extname(file))
+  [...extensions, '.html', '.htm', '.css', '.py'].includes(path.extname(file))
 const string = (node) =>
   node?.type === 'StringLiteral'
     ? node.value
@@ -157,33 +159,70 @@ function resolve(from, ref, files) {
   return alternatives.find((file) => files.has(file)) ?? false
 }
 
+function pythonIndex(sources) {
+  const entries = [...sources].filter(([file]) => file.endsWith('.py'))
+  if (!entries.length) return null
+  const executable =
+    process.env.GITSCOPE_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')
+  const script = fileURLToPath(new URL('./python.py', import.meta.url))
+  try {
+    const result = execFileSync(executable, ['-I', '-S', '-B', '-X', 'utf8', script], {
+      input: JSON.stringify(Object.fromEntries(entries)),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      maxBuffer: 96 * 1024 * 1024,
+    })
+    return JSON.parse(result)
+  } catch (error) {
+    const detail = error.stderr?.trim() || error.message
+    if (error.code === 'ENOENT' || detail.includes('Python 3.10+ required'))
+      throw Error('分析 .py 文件需要 Python 3.10+。可用 GITSCOPE_PYTHON 指定解释器。\n' + detail)
+    throw Error('Python 分析器运行失败。\n' + detail)
+  }
+}
+
 export function analyze(sources) {
+  const python = pythonIndex(sources)
   const files = [],
     edges = [],
     issues = []
   const sites = [],
     modules = new Map()
   for (const [name, source] of sources) {
-    const record = extract(name, source, (spec) => resolve(name, { spec }, sources))
-    const { references, symbols, dynamic, errors, routines } = record
-    modules.set(name, record.exports)
-    sites.push(...record.sites)
-    for (const error of errors) issues.push({ file: name, ...error })
-    for (const ref of references) {
-      const to = resolve(name, ref, sources)
-      if (to === false)
-        issues.push({ file: name, line: ref.line, message: '未定位本地文件 ' + ref.spec })
-      else if (to) edges.push({ from: name, to, line: ref.line, kind: ref.kind, spec: ref.spec })
+    const py = python?.files[name]
+    const record = py ?? extract(name, source, (spec) => resolve(name, { spec }, sources))
+    const { symbols, dynamic = 0, routines } = record
+    if (!py) {
+      modules.set(name, record.exports)
+      sites.push(...record.sites)
+      for (const error of record.errors) issues.push({ file: name, ...error })
+      for (const ref of record.references) {
+        const to = resolve(name, ref, sources)
+        if (to === false)
+          issues.push({ file: name, line: ref.line, message: '未定位本地文件 ' + ref.spec })
+        else if (to) edges.push({ from: name, to, line: ref.line, kind: ref.kind, spec: ref.spec })
+      }
     }
     files.push({
       name,
       symbols,
       routines,
       dynamic,
+      ...(py ? { imports: py.imports } : {}),
       source,
       lines: source.split('\n').length - Number(source.endsWith('\n')),
-      test: /(^|\/)(__tests__|tests?|specs?)\/|\.(test|spec)\./.test(name),
+      test:
+        /(^|\/)(test_.*|.*_test|conftest)\.py$/.test(name) ||
+        /(^|\/)(__tests__|tests?|specs?)\/|\.(test|spec)\./.test(name),
     })
   }
-  return { files, edges, issues, ...linkCalls(sites, modules) }
+  const linked = linkCalls(sites, modules)
+  if (!python) return { files, edges, issues, ...linked }
+  return {
+    files,
+    edges: edges.concat(python.edges),
+    issues: issues.concat(python.issues),
+    calls: linked.calls.concat(python.calls),
+    unresolved: linked.unresolved.concat(python.unresolved),
+  }
 }
