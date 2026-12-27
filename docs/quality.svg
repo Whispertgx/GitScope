@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="310" viewBox="0 0 960 310" role="img" aria-labelledby="title desc">
+  <title id="title">FieldLab · project.js · decode</title>
+  <desc id="desc">decode 跨 34 行，圈复杂度 28。第 24 行的 if 和逻辑或各加 1。第 45 行的回调单独计算。</desc>
+  <style>
+    text{font:15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#c1ced5}
+    .white{fill:#f6faf9;font-weight:600}
+    .big{font-size:19px}
+    .mint{fill:#abf1c9}
+    .note{font-size:13px;fill:#a5b8c2}
+    .num{font-size:14px;fill:#a7bac4;text-anchor:end}
+  </style>
+  <rect width="960" height="310" rx="12" fill="#15212a"/>
+  <text x="26" y="38" class="white big">FieldLab</text>
+  <text x="144" y="37" class="note">a4e34f8</text>
+  <text x="267" y="37">project.js / decode</text>
+  <text x="932" y="37" text-anchor="end" class="mint">34 lines · CC 28</text>
+  <path d="M0 60H960M348 60V310" stroke="#354650"/>
+  <text x="26" y="92" class="note">FUNCTION</text>
+  <text x="205" y="92" class="note">LINES</text>
+  <text x="300" y="92" class="note">CC</text>
+  <rect x="14" y="105" width="320" height="58" rx="6" fill="#26453f"/>
+  <g class="white">
+    <text x="26" y="129" class="mint">decode</text><text x="218" y="129">34</text><text x="299" y="129" class="mint">28</text>
+    <text x="26" y="194">draw</text><text x="218" y="194">59</text><text x="299" y="194">25</text>
+    <text x="26" y="259">edit</text><text x="218" y="259">22</text><text x="299" y="259">22</text>
+  </g>
+  <text x="26" y="150" class="note">project.js · L23</text>
+  <text x="26" y="215" class="note">fit.html · L253</text>
+  <text x="26" y="280" class="note">app.js · L167</text>
+  <text x="374" y="92" class="note">ENTRY + 27 DECISIONS</text>
+  <text x="405" y="128" class="num">23</text>
+  <text x="422" y="128" class="white">function decode(text){</text>
+  <text x="930" y="128" text-anchor="end" class="mint">+1</text>
+  <rect x="364" y="142" width="580" height="36" rx="4" fill="#223c38"/>
+  <text x="405" y="165" class="num">24</text>
+  <text x="440" y="165"><tspan class="mint">if</tspan>(typeof text!=='string'<tspan class="mint">||</tspan>text.length&gt;limit)…</text>
+  <text x="930" y="165" text-anchor="end" class="mint">+2</text>
+  <text x="405" y="202" class="num">26</text>
+  <text x="440" y="202">try{r=JSON.parse(text.trim())}<tspan class="mint">catch</tspan>{…}</text>
+  <text x="930" y="202" text-anchor="end" class="mint">+1</text>
+  <text x="440" y="233" class="note">···</text>
+  <text x="405" y="261" class="num">45</text>
+  <text x="440" y="261">const ids=[r.src,r.probe].map(point=&gt;{…})</text>
+  <text x="440" y="286" class="note">Callback counted separately</text>
+</svg>
