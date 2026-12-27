@@ -1,0 +1,21 @@
+{
+  "name": "gitscope-local",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node src/cli.js ../FieldLab ."
+  },
+  "dependencies": {
+    "@babel/parser": "7.28.5",
+    "@babel/traverse": "7.28.5",
+    "parse5": "7.3.0"
+  },
+  "devDependencies": {
+    "prettier": "3.6.2"
+  }
+}
