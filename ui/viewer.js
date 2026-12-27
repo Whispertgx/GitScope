@@ -63,7 +63,9 @@ function initial() {
   }
   return chosen
 }
+let syncHistory
 function load(index) {
+  const keepTimeline = !$('history').hidden
   repo = repos[index]
   current = null
   routines = new Map(
@@ -83,7 +85,9 @@ function load(index) {
   $('query').value = ''
   filter()
   trail = []
+  syncHistory = mountHistory({ $, el, button, repo, files, active: () => active, reveal, wires })
   visit(initial())
+  if (keepTimeline && repo.history?.commits.length) $('timeline').click()
   const dynamic = repo.files.reduce((n, f) => n + f.dynamic, 0)
   const symbols = repo.files.reduce((n, f) => n + f.symbols.length, 0)
   $('stats').textContent =
@@ -117,6 +121,7 @@ function load(index) {
     $('issues').append(
       button('symbol', i.file + ' : ' + i.line + ' · ' + i.message, () => {
         $('details').close()
+        $('explore').click()
         reveal(i.file, i.line)
       }),
     )
@@ -195,6 +200,7 @@ function visit(name, line = 0, id = null, back = false) {
   if (!back && active && (active !== name || current !== id))
     trail.push({ name: active, id: current })
   active = name
+  syncHistory(name)
   current = id
   const f = files.get(active)
   $('imports').hidden = !f.imports?.length
@@ -541,9 +547,10 @@ $('query').onkeydown = (e) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  if (e.key === '/' && !$('details').open && document.activeElement !== $('query')) {
+  const target = $('history').hidden ? $('query') : $('commit-query')
+  if (e.key === '/' && !$('details').open && document.activeElement !== target) {
     e.preventDefault()
-    $('query').focus()
+    target.focus()
   }
 })
 function reveal(name, line = 0) {
