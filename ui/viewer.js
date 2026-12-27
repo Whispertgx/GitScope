@@ -1,0 +1,509 @@
+'use strict'
+const repos = JSON.parse(document.getElementById('data').textContent)
+const $ = (id) => document.getElementById(id)
+const leaf = (path) => path.split('/').at(-1)
+const dir = (path) => path.slice(0, path.length - leaf(path).length)
+function el(tag, cls = '', text = '') {
+  const node = document.createElement(tag)
+  node.className = cls
+  node.textContent = text
+  return node
+}
+function button(cls, label, click) {
+  const b = el('button', cls, label)
+  b.onclick = click
+  return b
+}
+function icon(name) {
+  const ext = name.split('.').at(-1)
+  const lang = ext.startsWith('htm')
+    ? 'html'
+    : ext === 'css'
+      ? 'css'
+      : ext.includes('ts')
+        ? 'ts'
+        : 'js'
+  return el('span', 'icon ' + lang, { html: '<>', ts: 'TS', js: 'JS', css: '#' }[lang])
+}
+
+let repo, files, active, trail, selection, mode, visible, edges, routines, current, calls, unknown
+const describe = (id) => routines.get(id).name
+const at = (fn) => fn.file + ' · L' + fn.line + ':' + fn.column
+const routineLabel = (fn) => fn.name + '  ·  L' + fn.line + ':' + fn.column
+const tabs = ['whole', 'outline', 'ref', 'unknown']
+function filter() {
+  visible = repo.files.filter((f) => $('tests').checked || !f.test)
+  const names = new Set(visible.map((f) => f.name))
+  calls = repo.calls.filter(
+    (c) => names.has(routines.get(c.from).file) && names.has(routines.get(c.to).file),
+  )
+  edges = repo.edges.filter((e) => names.has(e.from) && names.has(e.to))
+}
+function initial() {
+  let best = -1,
+    chosen
+  for (const f of visible) {
+    const incoming = new Set(edges.filter((e) => e.to === f.name).map((e) => e.from)).size
+    const outgoing = new Set(edges.filter((e) => e.from === f.name).map((e) => e.to)).size
+    const score = 2 * incoming * outgoing + incoming + outgoing
+    if (score > best) {
+      best = score
+      chosen = f.name
+    }
+  }
+  return chosen
+}
+function load(index) {
+  repo = repos[index]
+  current = null
+  routines = new Map(
+    repo.files.flatMap((f) => f.routines.map((fn) => [fn.id, { ...fn, file: f.name }])),
+  )
+  files = new Map(repo.files.map((f) => [f.name, f]))
+  $('rev').textContent = repo.rev.slice(0, 7)
+  $('tests').checked = repo.files.every((f) => f.test)
+  $('tests').disabled = $('tests').checked
+  $('query').value = ''
+  filter()
+  trail = []
+  visit(initial())
+  const dynamic = repo.files.reduce((n, f) => n + f.dynamic, 0)
+  const symbols = repo.files.reduce((n, f) => n + f.symbols.length, 0)
+  $('stats').textContent =
+    repo.name +
+    ' · ' +
+    repo.rev.slice(0, 7) +
+    '（含测试）\n' +
+    repo.files.length +
+    ' 个文件 · ' +
+    repo.edges.length +
+    ' 处引用 · ' +
+    symbols +
+    ' 个符号 · ' +
+    repo.calls.length +
+    ' 处已定位调用 · ' +
+    repo.unresolved.length +
+    ' 处未定位调用'
+  $('issues').replaceChildren(
+    el(
+      'p',
+      '',
+      repo.issues.length +
+        ' 条解析或路径提示，' +
+        dynamic +
+        ' 处动态表达式，' +
+        repo.skipped.length +
+        ' 个超限或二进制文件。',
+    ),
+  )
+  for (const i of repo.issues) {
+    $('issues').append(
+      button('symbol', i.file + ' : ' + i.line + ' · ' + i.message, () => {
+        $('details').close()
+        if (files.get(i.file).test) {
+          $('tests').checked = true
+          filter()
+        }
+        visit(i.file, i.line)
+      }),
+    )
+  }
+}
+function showFiles() {
+  const term = $('query').value.trim().toLowerCase()
+  const list = $('list')
+  list.replaceChildren()
+  list.classList.toggle('results', !!term)
+  $('total').textContent = visible.length + ' 个文件'
+  const sorted = [...visible].sort(
+    (a, b) => dir(a.name).localeCompare(dir(b.name)) || a.name.localeCompare(b.name),
+  )
+  let folder = ''
+  for (const f of sorted) {
+    const found = term ? f.symbols.filter((s) => s.name.toLowerCase().includes(term)) : []
+    const match = f.name.toLowerCase().includes(term)
+    if (!match && !found.length) continue
+    if (folder !== dir(f.name)) {
+      folder = dir(f.name)
+      list.append(el('div', 'folder', folder))
+    }
+    if (match) {
+      const item = button('file' + (active === f.name ? ' active' : ''), '', () => visit(f.name))
+      item.title = f.name
+      item.append(icon(f.name), el('span', '', leaf(f.name)), el('span', 'count', f.symbols.length))
+      list.append(item)
+    }
+    for (const s of found) {
+      const item = button('file', '', () => (s.id ? openRoutine(s.id) : visit(f.name, s.line)))
+      if (s.name.toLowerCase() === term) item.dataset.exact = 'true'
+      const label = el('span', '', s.name)
+      label.append(el('span', 'sub', f.name + ' · L' + s.line))
+      item.append(el('span', 'icon ts', 'ƒ'), label)
+      list.append(item)
+    }
+  }
+  if (!list.children.length) list.append(el('p', 'empty', '没有匹配项，试试文件名或函数名。'))
+}
+
+function openRoutine(id) {
+  visit(routines.get(id).file, 0, id)
+  const top = document.querySelector('.title')
+  if (top.getBoundingClientRect().top < 0) top.scrollIntoView()
+}
+function preferred(f) {
+  // Prefer a named function with both incoming and outgoing calls.
+  const ranks = new Map()
+  for (const { from, to } of calls) {
+    for (const [id, side] of [
+      [from, 'out'],
+      [to, 'in'],
+    ]) {
+      if (!ranks.has(id)) ranks.set(id, { out: new Set(), in: new Set() })
+      ranks.get(id)[side].add(side === 'out' ? to : from)
+    }
+  }
+  let best = -1,
+    chosen
+  for (const fn of f.routines) {
+    const { out, in: incoming } = ranks.get(fn.id) ?? {}
+    const score =
+      (out?.size || 0) +
+      (incoming?.size || 0) +
+      (out?.size && incoming?.size ? 3 : 0) +
+      (['anonymous', 'module'].includes(fn.kind) ? 0 : 2)
+    if (score > best) {
+      chosen = fn.id
+      best = score
+    }
+  }
+  return chosen
+}
+function visit(name, line = 0, id = null, back = false) {
+  if (!back && active && (active !== name || current !== id))
+    trail.push({ name: active, id: current })
+  active = name
+  current = id
+  const f = files.get(active)
+  unknown = id ? repo.unresolved.filter((c) => c.from === id) : []
+  $('unknown').hidden = !unknown.length
+  $('unknown').textContent = '未定位 ' + unknown.length
+  $('ref').textContent = id ? '调用位置' : '引用位置'
+  $('whole').textContent = id ? '函数定义' : '文件源码'
+  $('fileMap').setAttribute('aria-pressed', String(!id))
+  $('callMap').setAttribute('aria-pressed', String(!!id))
+  $('callMap').disabled = !f.routines.length
+  $('callMap').title = f.routines.length ? '查看当前文件中的函数' : '当前文件没有可分析的函数或调用'
+  $('routine').hidden = !id
+  $('routine').replaceChildren()
+  if (id) {
+    for (const fn of f.routines) $('routine').add(new Option(routineLabel(fn), fn.id))
+    $('routine').value = id
+  }
+  $('map').classList.toggle('calls', !!id)
+  $('map').setAttribute('aria-label', id ? '函数直接调用关系' : '文件直接依赖关系')
+  $('back').disabled = !trail.length
+  $('title').textContent = name
+  document.title = (id ? describe(id) + ' · ' : '') + leaf(name) + ' · ' + repo.name + ' · GitScope'
+  $('meta').textContent = id
+    ? '箭头由调用方指向被调用方'
+    : f.lines + ' 行  ·  ' + f.symbols.length + ' 个符号'
+  $('trail').replaceChildren(
+    el('span', '', trail.length ? '最近访问' : id ? '当前函数' : '当前文件'),
+  )
+  for (const prev of trail.slice(-4)) {
+    const b = button('', prev.id ? describe(prev.id) : leaf(prev.name), () =>
+      visit(prev.name, 0, prev.id),
+    )
+    b.title = prev.id ? at(routines.get(prev.id)) : prev.name
+    $('trail').append(b, el('span', '', '/'))
+  }
+  $('trail').append(el('strong', '', id ? describe(id) : leaf(name)))
+  $('trail').scrollLeft = $('trail').scrollWidth
+  showFiles()
+  const chosen = $('list').querySelector('.active')
+  if (chosen) {
+    const list = $('list')
+    const box = chosen.getBoundingClientRect(),
+      area = list.getBoundingClientRect()
+    if (box.top < area.top || box.bottom > area.bottom) list.scrollTop += box.top - area.top
+    if (box.left < area.left || box.right > area.right) list.scrollLeft += box.left - area.left
+  }
+  selection = null
+  renderMap()
+  display(line || !selection ? 'whole' : 'ref', line)
+}
+function chip(name) {
+  const chip = el('div', 'chip')
+  if (current) {
+    const label = el('b')
+    const full = describe(name)
+    const split = full.lastIndexOf('.') + 1
+    if (split) label.append(document.createTextNode(full.slice(0, split)), el('wbr'))
+    label.append(document.createTextNode(full.slice(split)))
+    chip.append(el('span', 'icon', 'ƒ'), label)
+    return chip
+  }
+  const duplicate = visible.some((f) => f.name !== name && leaf(f.name) === leaf(name))
+  chip.append(icon(name), el('b', '', duplicate ? name : leaf(name)))
+  return chip
+}
+function renderMap() {
+  const key = current || active
+  const center = button('node current', '', () => display(current ? 'whole' : 'outline'))
+  center.title = current ? '查看函数定义' : '查看文件符号'
+  center.append(
+    chip(key),
+    el(
+      'small',
+      '',
+      current
+        ? at(routines.get(key))
+        : files.get(active).lines + ' 行 · ' + files.get(active).symbols.length + ' 个符号',
+    ),
+  )
+  const navigate = (target) => (current ? openRoutine(target) : visit(target))
+  $('focus').replaceChildren(center)
+  for (const side of ['left', 'right']) {
+    const incoming = side === 'left',
+      groups = new Map()
+    for (const e of current ? calls : edges) {
+      if ((incoming ? e.to : e.from) !== key) continue
+      const neighbor = incoming ? e.from : e.to
+      if (!groups.has(neighbor)) groups.set(neighbor, [])
+      groups.get(neighbor).push(e)
+    }
+    const col = $(side)
+    col.replaceChildren()
+    $(side + '-label').textContent =
+      (current
+        ? incoming
+          ? '调用它的函数'
+          : '它调用的函数'
+        : incoming
+          ? '引用当前文件'
+          : '当前文件引用') +
+      '　' +
+      groups.size
+    if (!groups.size)
+      col.append(
+        el(
+          'div',
+          'empty',
+          current ? (incoming ? '未找到调用方' : '未定位到被调用函数') : '无直接引用',
+        ),
+      )
+    for (const [name, refs] of groups) {
+      const card = el('div', 'node')
+      const select = () => {
+        selection = { card, refs }
+        display('ref')
+      }
+      const pick = button('pick', '', select)
+      const title = current ? describe(name) + ' · ' + at(routines.get(name)) : name
+      pick.title = title + (current ? ' · 查看调用位置' : ' · 查看引用位置')
+      const info = current
+        ? leaf(routines.get(name).file) +
+          ' · L' +
+          routines.get(name).line +
+          (refs.length > 1 ? ' · ' + refs.length + ' 处' : '')
+        : refs.length > 1
+          ? refs.length + ' 处引用'
+          : refs[0].kind + ' · L' + refs[0].line
+      pick.append(chip(name), el('small', '', info))
+      pick.ondblclick = () => navigate(name)
+      const open = button('open', '↗', () => navigate(name))
+      open.title = '展开 ' + title
+      open.setAttribute('aria-label', open.title)
+      card.append(pick, open)
+      col.append(card)
+      if (!selection) selection = { card, refs }
+    }
+  }
+  const scroll = document.querySelector('.graph-scroll')
+  scroll.scrollTop = scroll.clientWidth > 600 ? (scroll.scrollHeight - scroll.clientHeight) / 2 : 0
+}
+function wires() {
+  const svg = $('wires')
+  if (!svg.clientWidth) return
+  const bounds = svg.getBoundingClientRect()
+  svg.replaceChildren()
+  for (const side of ['left', 'right']) {
+    const left = side === 'left'
+    for (const card of $(side).querySelectorAll('.node')) {
+      const a = (left ? card : $('focus')).getBoundingClientRect(),
+        b = (left ? $('focus') : card).getBoundingClientRect()
+      const x = a.right - bounds.left,
+        y = a.top + a.height / 2 - bounds.top
+      const u = b.left - bounds.left - 3,
+        v = b.top + b.height / 2 - bounds.top,
+        mid = (x + u) / 2
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+      const selected = card.classList.contains('selected')
+      path.setAttribute('d', `M${x} ${y} C${mid} ${y} ${mid} ${v} ${u} ${v} m-5 -4 l5 4 -5 4`)
+      path.setAttribute('stroke', selected ? '#a2ecc3' : '#577384')
+      path.setAttribute('stroke-width', selected ? '2' : '1.3')
+      path.setAttribute('fill', 'none')
+      svg.append(path)
+    }
+  }
+}
+function display(view, line = 0, index = 0) {
+  mode = view
+  const f = files.get(active),
+    proof = $('proof')
+  proof.replaceChildren()
+  for (const id of tabs) $(id).setAttribute('aria-pressed', String(id === mode))
+  $('ref').disabled = !selection
+  document.querySelectorAll('.node.selected').forEach((n) => n.classList.remove('selected'))
+  const permalink = $('permalink')
+  permalink.hidden = !repo.github || mode === 'outline' || mode === 'unknown'
+  let column
+  if (mode === 'unknown') {
+    proof.append(el('div', 'note', '这些调用未能关联到仓库里的定义。点一行查看原文。'))
+    for (const c of unknown) {
+      const b = button('symbol', '', () => display('site', c.line, c.column))
+      b.append(
+        el('span', 'tag', c.kind),
+        el('span', '', c.label),
+        el('span', 'count', 'L' + c.line + ':' + c.column),
+      )
+      proof.append(b)
+    }
+  } else if (mode === 'outline') {
+    for (const s of f.symbols) {
+      const b = button('symbol', '', () => (s.id ? openRoutine(s.id) : visit(active, s.line)))
+      b.append(
+        el('span', 'tag', s.kind),
+        el('span', '', s.name),
+        el('span', 'count', 'L' + s.line + (s.id ? ' →' : '')),
+      )
+      proof.append(b)
+    }
+    if (!f.symbols.length) proof.append(el('p', 'empty', '未提取到函数、类或类型定义。'))
+  } else {
+    const head = el('div', 'codehead')
+    let file = f
+    if (mode === 'ref') {
+      const { card, refs } = selection
+      card.classList.add('selected')
+      const edge = refs[index]
+      file = files.get(current ? routines.get(edge.from).file : edge.from)
+      column = edge.column
+      line = edge.line
+      head.append(
+        el(
+          'strong',
+          '',
+          current
+            ? file.name + ' · ' + describe(edge.from) + ' → ' + describe(edge.to)
+            : edge.from + ' → ' + edge.to,
+        ),
+      )
+      refs.forEach((e, i) =>
+        head.append(
+          button(
+            i === index ? 'active' : '',
+            current
+              ? (e.kind === 'new' ? 'new · ' : '') + 'L' + e.line + ':' + e.column
+              : e.kind + ' · L' + e.line,
+            () => display('ref', 0, i),
+          ),
+        ),
+      )
+    } else {
+      if (mode === 'site') {
+        column = index
+        head.append(button('active', '← 未定位', () => display('unknown')))
+      } else if (current) {
+        const fn = routines.get(current)
+        line = fn.line
+        column = fn.column
+      }
+      head.append(
+        el('strong', '', active),
+        el('span', '', line ? 'L' + line + (column ? ':' + column : '') : f.lines + ' 行'),
+      )
+    }
+    if (repo.github)
+      permalink.href =
+        'https://github.com/' +
+        repo.github +
+        '/blob/' +
+        repo.rev +
+        '/' +
+        file.name.split('/').map(encodeURIComponent).join('/') +
+        (line ? '#L' + line : '')
+    const code = el('div', 'code'),
+      lines = el('div', 'lines')
+    code.tabIndex = 0
+    const all = file.source.split('\n')
+    const start = mode === 'ref' ? Math.max(0, line - 4) : 0
+    const end = mode === 'ref' ? Math.min(file.lines, line + 4) : file.lines
+    for (let j = start; j < end; j++) {
+      const row = el('div', 'line' + (j + 1 === line ? ' mark' : ''))
+      row.append(el('span', '', j + 1))
+      const text = all[j]
+      if (j + 1 === line && column) {
+        const start = column - 1
+        const token =
+          text.slice(start).match(/^[\p{L}\p{N}_$?.]+/u)?.[0] || text.slice(start, start + 1)
+        row.append(
+          document.createTextNode(text.slice(0, start)),
+          el('mark', '', token),
+          document.createTextNode(text.slice(start + token.length)),
+        )
+      } else row.append(document.createTextNode(text))
+      lines.append(row)
+    }
+    code.append(lines)
+    proof.append(head, code)
+    const mark = code.querySelector('mark')
+    if (mark && mark.getBoundingClientRect().right > code.getBoundingClientRect().right)
+      code.scrollLeft = mark.getBoundingClientRect().left - code.getBoundingClientRect().left - 80
+    if (mode !== 'ref' && line)
+      code.scrollTop = (line - 4) * parseFloat(getComputedStyle(code).lineHeight)
+  }
+  wires()
+}
+
+repos.forEach((r, i) => $('repo').add(new Option(r.name, i)))
+$('repo').onchange = () => {
+  active = null
+  load(+$('repo').value)
+}
+$('query').oninput = showFiles
+$('query').onkeydown = (e) => {
+  if (e.isComposing) return
+  if (e.key === 'Enter')
+    ($('list').querySelector('[data-exact]') ?? $('list').querySelector('button'))?.click()
+  if (e.key === 'Escape') {
+    $('query').value = ''
+    showFiles()
+    $('query').blur()
+  }
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === '/' && !$('details').open && document.activeElement !== $('query')) {
+    e.preventDefault()
+    $('query').focus()
+  }
+})
+$('tests').onchange = () => {
+  filter()
+  const available = new Set(visible.map((f) => f.name))
+  trail = trail.filter((n) => available.has(n.name))
+  if (!available.has(active)) active = null
+  visit(active || initial(), 0, active ? current : null)
+}
+$('routine').onchange = () => openRoutine($('routine').value)
+$('fileMap').onclick = () => visit(active)
+$('callMap').onclick = () => openRoutine(current || preferred(files.get(active)))
+$('back').onclick = () => {
+  const prev = trail.pop()
+  visit(prev.name, 0, prev.id, true)
+}
+for (const id of tabs) $(id).onclick = () => display(id)
+$('about').onclick = () => $('details').showModal()
+$('close').onclick = () => $('details').close()
+load(0)
+new ResizeObserver(wires).observe($('graph'))
