@@ -8,6 +8,19 @@ function member(node) {
 }
 const property = (base, key) => (base != null && key != null ? { base, key } : null)
 
+const decisionKinds = {
+  IfStatement: 'if',
+  ConditionalExpression: '?:',
+  ForStatement: 'for',
+  ForOfStatement: 'for…of',
+  ForInStatement: 'for…in',
+  DoWhileStatement: 'do…while',
+  WhileStatement: 'while',
+  SwitchCase: 'case',
+  CatchClause: 'catch',
+  LogicalExpression: null,
+}
+
 // Collapse Babel paths into local ids or small import descriptors. Never keep a
 // NodePath between files: its scope would retain the entire syntax tree.
 export function collectCalls(ast, file, record, locate) {
@@ -22,6 +35,18 @@ export function collectCalls(ast, file, record, locate) {
     definitions.push({ id, name: String(name), kind, line, column: column + 1 })
     ids.set(node, id)
     return id
+  }
+  // A function owns its decisions, never those of a nested callback.
+  const owners = []
+  const decision = (p) => {
+    const fn = owners.at(-1)
+    if (!fn) return
+    const node = p.node
+    if (p.isSwitchCase() && !node.test) return
+    if (p.isAssignmentExpression() && !['&&=', '||=', '??='].includes(node.operator)) return
+    const kind = node.operator ?? decisionKinds[node.type]
+    const point = node.operator ? node.right : node
+    fn.decisions.push({ line: point.loc.start.line, kind })
   }
   const top = add(ast.program, '顶层', 'module')
   const link = (spec, key) => {
@@ -128,9 +153,20 @@ export function collectCalls(ast, file, record, locate) {
   const exported = [],
     writes = []
   traverse(ast, {
-    Function(p) {
-      add(p.node, ...describe(p))
+    Function: {
+      enter(p) {
+        add(p.node, ...describe(p))
+        const fn = definitions.at(-1)
+        fn.endLine = p.node.loc.end.line
+        fn.decisions = []
+        owners.push(fn)
+      },
+      exit() {
+        const fn = owners.pop()
+        fn.complexity = 1 + fn.decisions.length
+      },
     },
+    [Object.keys(decisionKinds).join('|')]: decision,
     Class: registerObject,
     ObjectExpression: registerObject,
     'CallExpression|OptionalCallExpression|NewExpression': invocation,
@@ -138,7 +174,10 @@ export function collectCalls(ast, file, record, locate) {
       if (p.isUpdateExpression() || p.node.operator === 'delete') writes.push(p.get('argument'))
     },
     'ExportNamedDeclaration|ExportDefaultDeclaration|AssignmentExpression'(p) {
-      if (p.isAssignmentExpression()) writes.push(p.get('left'))
+      if (p.isAssignmentExpression()) {
+        decision(p)
+        writes.push(p.get('left'))
+      }
       exported.push(p)
     },
   })
@@ -228,7 +267,14 @@ export function collectCalls(ast, file, record, locate) {
   for (const fn of definitions) {
     if (fn.kind === 'module' && !callers.has(fn.id)) continue
     record.routines.push(fn)
-    if (!['module', 'anonymous'].includes(fn.kind)) record.symbols.push(fn)
+    if (!['module', 'anonymous'].includes(fn.kind))
+      record.symbols.push({
+        id: fn.id,
+        name: fn.name,
+        kind: fn.kind,
+        line: fn.line,
+        column: fn.column,
+      })
   }
   record.sites.push(...sites)
   for (const [key, value] of exports) record.exports.set(key, value)
