@@ -63,8 +63,20 @@ function initial() {
   }
   return chosen
 }
-let syncHistory
+function showView(name) {
+  for (const [tab, panel] of [
+    ['explore', 'layout'],
+    ['timeline', 'history'],
+    ['review', 'quality'],
+  ]) {
+    $(panel).hidden = name !== panel
+    $(tab).setAttribute('aria-pressed', String(name === panel))
+  }
+  if (name === 'layout') wires()
+}
+let syncHistory, inspectFunction
 function load(index) {
+  const keepQuality = !$('quality').hidden
   const keepTimeline = !$('history').hidden
   repo = repos[index]
   current = null
@@ -85,8 +97,38 @@ function load(index) {
   $('query').value = ''
   filter()
   trail = []
-  syncHistory = mountHistory({ $, el, button, repo, files, active: () => active, reveal, wires })
+  const tracks = historyTracks(repo.history?.commits ?? [])
+  syncHistory = mountHistory({
+    $,
+    el,
+    button,
+    repo,
+    files,
+    active: () => active,
+    reveal,
+    showView,
+    tracks,
+  })
+  inspectFunction = mountQuality({
+    $,
+    el,
+    button,
+    repo,
+    files,
+    tracks,
+    open: () => showView('quality'),
+    source: (file, line, id) => {
+      showView('layout')
+      reveal(file, id ? routines.get(id).line : line, id)
+      if (matchMedia('(max-width: 840px)').matches) $(line ? 'proof' : 'map').scrollIntoView()
+    },
+    history: (file) => {
+      reveal(file)
+      $('file-history').click()
+    },
+  })
   visit(initial())
+  if (keepQuality) $('review').click()
   if (keepTimeline && repo.history?.commits.length) $('timeline').click()
   const dynamic = repo.files.reduce((n, f) => n + f.dynamic, 0)
   const symbols = repo.files.reduce((n, f) => n + f.symbols.length, 0)
@@ -214,6 +256,12 @@ function visit(name, line = 0, id = null, back = false) {
   $('callMap').setAttribute('aria-pressed', String(!!id))
   $('callMap').disabled = !f.routines.length
   $('callMap').title = f.routines.length ? '查看当前文件中的函数' : '当前文件没有可分析的函数或调用'
+  const fn = routines.get(id)
+  $('function-quality').hidden = !fn?.complexity
+  if (fn?.complexity) {
+    $('function-quality').textContent = '复杂度 ' + fn.complexity + ' ↗'
+    $('function-quality').onclick = () => inspectFunction(fn)
+  }
   $('routine').hidden = !id
   $('routine').replaceChildren()
   if (id) {
@@ -547,19 +595,23 @@ $('query').onkeydown = (e) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  const target = $('history').hidden ? $('query') : $('commit-query')
+  const target = !$('quality').hidden
+    ? $('quality-query')
+    : $('history').hidden
+      ? $('query')
+      : $('commit-query')
   if (e.key === '/' && !$('details').open && document.activeElement !== target) {
     e.preventDefault()
     target.focus()
   }
 })
-function reveal(name, line = 0) {
+function reveal(name, line = 0, id = null) {
   if (!visible.some((f) => f.name === name)) {
     if ($('language').value !== language(name)) $('language').value = ''
     if (files.get(name).test) $('tests').checked = true
     filter()
   }
-  visit(name, line)
+  visit(name, line, id)
 }
 function changeFilters() {
   filter()
