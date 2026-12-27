@@ -1,14 +1,8 @@
 # GitScope
 
-把一次 Git 提交做成一份可以离线打开的源码地图。选一个文件看它引用了谁，选一个函数看谁调用了它。每条线都能点回代码。
+GitScope 把本地 Git 仓库做成一份离线 HTML 报告。在源码地图里查引用和函数调用，在提交历史里看一段代码是怎么改出来的。
 
-![WaveLink 的模块导入指向包入口，函数调用则指向 baseband.py 中的定义](docs/calls.svg)
-
-## 一条导入，两个去处
-
-[WaveLink 的回环示例](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/examples/noiseless_loopback.py#L4-L13) 在第 4 行从 `wavelink` 导入 `ofdm_modulate`，第 11 行用它生成采样数据。如果只沿着导入语句走，第一站是 [包入口](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/src/wavelink/__init__.py#L3)。真正做计算的函数在 [baseband.py 第 34 行](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/src/wavelink/baseband.py#L34)。
-
-GitScope v0.3 把这两条路径分开显示。「文件引用」保留包入口，「函数调用」沿着显式转导出找到定义。上图把两个视图放到了一起。
+![GitScope 从 v0.2 到 v0.3 的 12 次提交，选中 ui/viewer.js 加入导入标签页的改动](docs/history.svg)
 
 ## 在本机试一遍
 
@@ -23,9 +17,45 @@ node src/cli.js .
 
 用浏览器打开 **`dist/index.html`**。这份报告分析的是 GitScope 自己。
 
+## 「导入」标签页是什么时候加的？
+
+打开「提交历史」，按 `/` 搜索 `ui/viewer.js`。点 [`15fe007`](https://github.com/Whispertgx/GitScope/commit/15fe007a93684b0999b0a695686186b86aca4b46)，看改动后的第 39 行。标签列表里多了一个 `imports`，对应源码地图中的「导入」。点「展开上下文」能看到旁边的语言筛选逻辑。
+
+再把终点选为 `55ad485`，起点选为 `15ca423`，从变更文件里选 `ui/viewer.js`。这就是上图的范围。[从 v0.2 到 v0.3](https://github.com/Whispertgx/GitScope/compare/15ca4235c003717fe49b12be450350d9295ba82a...55ad485291bee7677888703041d050160d8d4cd1) 一共改了 12 个文件，其中这个文件增加 95 行，删除 26 行。可以用 Git 核对。
+
+```sh
+git diff --numstat 15ca423 55ad485 -- ui/viewer.js
+```
+
+点「查看当前源码」回到 HEAD。反过来，在源码地图里点「文件历史」，可以只看改过这个文件的提交。
+
+### 历史怎么算
+
+- 默认从 HEAD 沿第一父提交回看 100 次。合并提交只与第一父提交比较。浅克隆缺少父提交时，边界处不计算增删行数。
+- 柱形图按提交先后排列，每根柱子代表一次提交。顶部累计全仓库的增删行数，包含文档和测试。二进制文件只计文件变更。搜索按标题、作者、日期、路径或提交号过滤列表。
+- 文件列表按修改次数排序。Git 识别出的改名会接续原来的记录，删除后重新创建的同名文件分开追踪。
+- 单次提交的数字取自 Git。跨版本对比看两个端点之间的净变化，期间改过又还原的内容会消失。浏览器按最长公共子序列对齐文本，遇到大段改写会提示整段替换。行数可能与 Git 的算法略有差异。
+
+```sh
+node src/cli.js --history 250 .   # 最多 500 次
+node src/cli.js --history 0 .     # 只生成 HEAD 源码地图
+```
+
+**分享前请检查报告。** 默认包含源码、旧版本中已删除的内容、文件名、作者姓名和提交标题。关闭历史后仍包含当前源码。每次生成会覆盖 `dist/index.html`，该目录默认不进 Git。
+
+## 浏览当前源码
+
 - 选 Python，按 `/` 搜索 `Index.import_item` 并回车。左边的两个方法分别处理 `import` 和 `from … import …`。点右边的 `Index.position` 看它怎样记录行列。
 - 切回 JavaScript，搜索 `analyze`。点 `linkCalls` 看调用位置，点 ↗ 继续到 [calls.js](src/calls.js)，用 ← 回到上一步。
 - 在图中央点函数名看定义。勾选「显示测试文件」可以把测试里的调用也纳入图中。
+
+## 一条导入，两个去处
+
+![WaveLink 的模块导入指向包入口，函数调用则指向 baseband.py 中的定义](docs/calls.svg)
+
+[WaveLink 的回环示例](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/examples/noiseless_loopback.py#L4-L13) 在第 4 行从 `wavelink` 导入 `ofdm_modulate`，第 11 行用它生成采样数据。如果只沿着导入语句走，第一站是 [包入口](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/src/wavelink/__init__.py#L3)。真正做计算的函数在 [baseband.py 第 34 行](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/src/wavelink/baseband.py#L34)。
+
+「文件引用」保留包入口，「函数调用」沿着显式转导出找到定义。上图把两个视图放到了一起。
 
 要复现上面的 WaveLink 示例，可以在 GitScope 目录中运行以下命令。已有本地仓库时，直接把它的路径传给最后一条命令。
 
@@ -55,8 +85,8 @@ node src/cli.js ../wavelink .
 
 ## 数据与测试
 
-- 只读取 [Git HEAD 快照](src/repository.js)，不执行目标代码。未提交的修改、未跟踪文件和符号链接不参与分析。使用 UTF-8 源文件。
+- 源码地图读取 [HEAD 快照](src/repository.js)，[历史索引](src/history.js) 读取本地提交。分析时不执行目标代码。未提交的修改、未跟踪文件和符号链接不参与分析。使用 UTF-8 源文件。
 - 默认调用 `python3`，Windows 上调用 `python`。需要指定解释器时可设置环境变量 `GITSCOPE_PYTHON`。纯前端仓库无需 Python。
 - 跳过常见依赖、虚拟环境和构建目录、二进制文件、压缩版 .min.js 及超过 512 KiB 的文件。单仓库最多读取 1,500 个候选文件、合计 8 MiB。解析和路径提示见「索引说明」。
-- **报告包含完整源码**，分享前请检查权限。每次生成都会覆盖当前目录下的 `dist/index.html`，该目录默认不进 Git。
+- 每个仓库最多收录 20,000 条文件变更。历史正文支持上述源码和 Markdown，按 Git 对象去重，优先收录近期版本，单文件上限 512 KiB，合计 6 MiB。未收录正文的文件仍可查单次提交统计。差异区最多预览 4,000 行。
 - `npm test` 运行测试，使用临时仓库，不依赖 WaveLink 或 FieldLab。若上一级目录有 FieldLab，可用 `npm run demo` 同时查看 FieldLab 和 GitScope。
