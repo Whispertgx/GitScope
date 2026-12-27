@@ -40,6 +40,8 @@ if (!args.length || args.includes('--help')) {
           '</script><script type="module">' +
           ui('history.js') +
           '\n' +
+          ui('quality.js') +
+          '\n' +
           ui('viewer.js') +
           '</script>',
       )
@@ -51,6 +53,8 @@ if (!args.length || args.includes('--help')) {
         r.rev.slice(0, 7),
         (r.history?.commits.length ?? 0) + ' commits',
         r.files.length + ' files',
+        r.files.reduce((n, f) => n + f.routines.filter((fn) => fn.complexity > 10).length, 0) +
+          ' functions above CC 10 (incl. tests)',
         r.edges.length + ' references',
         r.calls.length + ' linked calls',
         r.unresolved.length + ' unlinked calls',
