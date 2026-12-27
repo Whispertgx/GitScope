@@ -14,25 +14,35 @@ function button(cls, label, click) {
   b.onclick = click
   return b
 }
-function icon(name) {
+const languages = {
+  py: ['Python', 'Py'],
+  js: ['JavaScript', 'JS'],
+  ts: ['TypeScript', 'TS'],
+  html: ['HTML', '<>'],
+  css: ['CSS', '#'],
+}
+function language(name) {
   const ext = name.split('.').at(-1)
-  const lang = ext.startsWith('htm')
-    ? 'html'
-    : ext === 'css'
-      ? 'css'
-      : ext.includes('ts')
-        ? 'ts'
-        : 'js'
-  return el('span', 'icon ' + lang, { html: '<>', ts: 'TS', js: 'JS', css: '#' }[lang])
+  if (ext.startsWith('htm')) return 'html'
+  if (ext.includes('ts')) return 'ts'
+  return ext in languages ? ext : 'js'
+}
+function icon(name) {
+  const lang = language(name)
+  return el('span', 'icon ' + lang, languages[lang][1])
 }
 
 let repo, files, active, trail, selection, mode, visible, edges, routines, current, calls, unknown
 const describe = (id) => routines.get(id).name
 const at = (fn) => fn.file + ' · L' + fn.line + ':' + fn.column
 const routineLabel = (fn) => fn.name + '  ·  L' + fn.line + ':' + fn.column
-const tabs = ['whole', 'outline', 'ref', 'unknown']
+const tabs = ['whole', 'outline', 'ref', 'unknown', 'imports']
 function filter() {
-  visible = repo.files.filter((f) => $('tests').checked || !f.test)
+  const lang = $('language').value
+  const candidates = repo.files.filter((f) => !lang || language(f.name) === lang)
+  $('tests').disabled = candidates.every((f) => f.test)
+  if ($('tests').disabled) $('tests').checked = true
+  visible = candidates.filter((f) => $('tests').checked || !f.test)
   const names = new Set(visible.map((f) => f.name))
   calls = repo.calls.filter(
     (c) => names.has(routines.get(c.from).file) && names.has(routines.get(c.to).file),
@@ -61,8 +71,15 @@ function load(index) {
   )
   files = new Map(repo.files.map((f) => [f.name, f]))
   $('rev').textContent = repo.rev.slice(0, 7)
-  $('tests').checked = repo.files.every((f) => f.test)
-  $('tests').disabled = $('tests').checked
+  $('tests').checked = false
+  const picker = $('language')
+  picker.replaceChildren(new Option('全部语言', ''))
+  for (const [lang, [name]] of Object.entries(languages)) {
+    const count = repo.files.filter((f) => language(f.name) === lang).length
+    if (count) picker.add(new Option(name + ' · ' + count, lang))
+  }
+  if (picker.options.length === 2) picker.value = picker.options[1].value
+  picker.disabled = picker.options.length === 2
   $('query').value = ''
   filter()
   trail = []
@@ -100,11 +117,7 @@ function load(index) {
     $('issues').append(
       button('symbol', i.file + ' : ' + i.line + ' · ' + i.message, () => {
         $('details').close()
-        if (files.get(i.file).test) {
-          $('tests').checked = true
-          filter()
-        }
-        visit(i.file, i.line)
+        reveal(i.file, i.line)
       }),
     )
   }
@@ -184,6 +197,8 @@ function visit(name, line = 0, id = null, back = false) {
   active = name
   current = id
   const f = files.get(active)
+  $('imports').hidden = !f.imports?.length
+  $('imports').textContent = '导入 ' + (f.imports?.length || 0)
   unknown = id ? repo.unresolved.filter((c) => c.from === id) : []
   $('unknown').hidden = !unknown.length
   $('unknown').textContent = '未定位 ' + unknown.length
@@ -244,7 +259,11 @@ function chip(name) {
     return chip
   }
   const duplicate = visible.some((f) => f.name !== name && leaf(f.name) === leaf(name))
-  chip.append(icon(name), el('b', '', duplicate ? name : leaf(name)))
+  const label = el('b')
+  for (const part of (duplicate ? name : leaf(name)).split(/(?<=[/_-])/)) {
+    label.append(document.createTextNode(part), el('wbr'))
+  }
+  chip.append(icon(name), label)
   return chip
 }
 function renderMap() {
@@ -320,7 +339,8 @@ function renderMap() {
     }
   }
   const scroll = document.querySelector('.graph-scroll')
-  scroll.scrollTop = scroll.clientWidth > 600 ? (scroll.scrollHeight - scroll.clientHeight) / 2 : 0
+  scroll.scrollTop = 0
+  for (const side of ['left', 'right']) $(side).scrollTop = 0
 }
 function wires() {
   const svg = $('wires')
@@ -332,6 +352,9 @@ function wires() {
     for (const card of $(side).querySelectorAll('.node')) {
       const a = (left ? card : $('focus')).getBoundingClientRect(),
         b = (left ? $('focus') : card).getBoundingClientRect()
+      const box = left ? a : b
+      if (box.top + box.height / 2 < bounds.top || box.bottom - box.height / 2 > bounds.bottom)
+        continue
       const x = a.right - bounds.left,
         y = a.top + a.height / 2 - bounds.top
       const u = b.left - bounds.left - 3,
@@ -347,6 +370,34 @@ function wires() {
     }
   }
 }
+function showImports(proof, f) {
+  const labels = {
+    local: '仓库内',
+    external: '外部或未知',
+    missing: '未找到',
+    ambiguous: '路径重复',
+    namespace: '命名空间',
+  }
+  for (const item of f.imports) {
+    const row = el('div', 'import-row')
+    const source = button('symbol', '', () => display('import-site', item.line, item.column))
+    const detail = el('span', '', item.text)
+    if (item.target) detail.append(el('span', 'sub', item.target))
+    source.append(
+      el('span', 'tag ' + item.status, labels[item.status]),
+      detail,
+      el('span', 'count', 'L' + item.line + ':' + item.column),
+    )
+    row.append(source)
+    if (item.target) {
+      const open = button('jump', '↗', () => reveal(item.target))
+      open.title = '打开 ' + item.target
+      open.setAttribute('aria-label', open.title)
+      row.append(open)
+    }
+    proof.append(row)
+  }
+}
 function display(view, line = 0, index = 0) {
   mode = view
   const f = files.get(active),
@@ -356,9 +407,11 @@ function display(view, line = 0, index = 0) {
   $('ref').disabled = !selection
   document.querySelectorAll('.node.selected').forEach((n) => n.classList.remove('selected'))
   const permalink = $('permalink')
-  permalink.hidden = !repo.github || mode === 'outline' || mode === 'unknown'
+  permalink.hidden = !repo.github || ['outline', 'unknown', 'imports'].includes(mode)
   let column
-  if (mode === 'unknown') {
+  if (mode === 'imports') {
+    showImports(proof, f)
+  } else if (mode === 'unknown') {
     proof.append(el('div', 'note', '这些调用未能关联到仓库里的定义。点一行查看原文。'))
     for (const c of unknown) {
       const b = button('symbol', '', () => display('site', c.line, c.column))
@@ -405,19 +458,24 @@ function display(view, line = 0, index = 0) {
             i === index ? 'active' : '',
             current
               ? (e.kind === 'new' ? 'new · ' : '') + 'L' + e.line + ':' + e.column
-              : e.kind + ' · L' + e.line,
+              : e.kind + ' · L' + e.line + (e.column ? ':' + e.column : ''),
             () => display('ref', 0, i),
           ),
         ),
       )
     } else {
-      if (mode === 'site') {
+      if (mode === 'import-site') {
+        column = index
+        head.append(button('active', '← 导入', () => display('imports')))
+      } else if (mode === 'site') {
         column = index
         head.append(button('active', '← 未定位', () => display('unknown')))
       } else if (current) {
         const fn = routines.get(current)
         line = fn.line
-        column = fn.column
+        const lineText = f.source.split('\n', line)[line - 1]
+        const declaration = f.imports && lineText?.match(/^\s*(?:async\s+)?def\s+/)
+        column = declaration ? declaration[0].length + 1 : fn.column
       }
       head.append(
         el('strong', '', active),
@@ -488,13 +546,24 @@ document.addEventListener('keydown', (e) => {
     $('query').focus()
   }
 })
-$('tests').onchange = () => {
+function reveal(name, line = 0) {
+  if (!visible.some((f) => f.name === name)) {
+    if ($('language').value !== language(name)) $('language').value = ''
+    if (files.get(name).test) $('tests').checked = true
+    filter()
+  }
+  visit(name, line)
+}
+function changeFilters() {
   filter()
   const available = new Set(visible.map((f) => f.name))
   trail = trail.filter((n) => available.has(n.name))
   if (!available.has(active)) active = null
   visit(active || initial(), 0, active ? current : null)
 }
+$('tests').onchange = changeFilters
+$('language').onchange = changeFilters
+for (const id of ['left', 'right']) $(id).addEventListener('scroll', wires)
 $('routine').onchange = () => openRoutine($('routine').value)
 $('fileMap').onclick = () => visit(active)
 $('callMap').onclick = () => openRoutine(current || preferred(files.get(active)))
