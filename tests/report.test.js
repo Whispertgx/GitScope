@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
@@ -14,7 +14,10 @@ function fixture(t, files) {
   t.after(() => rmSync(cwd, { recursive: true, force: true }))
   const git = (...args) => execFileSync('git', args, { cwd })
   git('init', '-q')
-  for (const [name, content] of Object.entries(files)) writeFileSync(path.join(cwd, name), content)
+  for (const [name, content] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(cwd, name)), { recursive: true })
+    writeFileSync(path.join(cwd, name), content)
+  }
   symlinkSync(Object.keys(files)[0], path.join(cwd, 'link.js'))
   git('add', '.')
   git(
@@ -67,4 +70,35 @@ test('embeds multiple snapshots as JSON without turning source text into scripts
   const repos = JSON.parse(data.childNodes[0].value)
   assert.equal(repos[0].files[0].source, source)
   assert.equal(repos[1].files[0].symbols[0].name, 'User')
+})
+
+test('Python snapshot skips virtual environments and does not import a project module', (t) => {
+  const cwd = fixture(t, {
+    'main.py': '\ufefffrom pkg import f\r\nf()',
+    'pkg.py': 'raise RuntimeError("not imported")\ndef f(): pass',
+    '.venv/lib/fake.py': 'def fake(): pass',
+  })
+  const r = scan(cwd)
+  assert.deepEqual(
+    r.files.map((f) => f.name),
+    ['main.py', 'pkg.py'],
+  )
+  assert.deepEqual(r.issues, [])
+  assert.equal(r.calls.length, 1)
+  assert.equal(r.calls[0].line, 2)
+  assert.equal(r.edges[0].to, 'pkg.py')
+})
+
+test('only Python snapshots require an interpreter and failures explain the override', (t) => {
+  const js = fixture(t, { 'main.js': 'function run(){} run()' })
+  const py = fixture(t, { 'main.py': 'print("demo")' })
+  const options = {
+    cwd: js,
+    env: { ...process.env, GITSCOPE_PYTHON: path.join(js, 'absent') },
+    stdio: 'pipe',
+  }
+  execFileSync(process.execPath, [cli, js], options)
+  const before = readFileSync(path.join(js, 'dist/index.html'), 'utf8')
+  assert.throws(() => execFileSync(process.execPath, [cli, py], options), /GITSCOPE_PYTHON/)
+  assert.equal(readFileSync(path.join(js, 'dist/index.html'), 'utf8'), before)
 })
