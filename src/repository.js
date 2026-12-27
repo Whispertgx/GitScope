@@ -23,7 +23,9 @@ export function scan(dir) {
     const [, id, size, name] = match
     if (
       !supported(name) ||
-      /(^|\/)(node_modules|vendor|dist|build|coverage|\.next)\/|\.min\.js$/.test(name)
+      /(^|\/)(node_modules|vendor|\.venv|venv|__pycache__|site-packages|dist|build|coverage|\.next)\/|\.min\.js$/.test(
+        name,
+      )
     )
       continue
     if (+size > fileLimit) {
@@ -35,7 +37,7 @@ export function scan(dir) {
       throw Error('仓库超过当前上限（8 MiB 或 1500 个源文件）')
     items.push({ name, id })
   }
-  if (!items.length) throw Error('当前提交没有可索引的 JS、TS、HTML 或 CSS 文件')
+  if (!items.length) throw Error('当前提交没有可索引的 Python、JS、TS、HTML 或 CSS 文件')
   const blobs = git(['cat-file', '--batch'], items.map((i) => i.id + '\n').join(''))
   let pos = 0
   const sources = new Map()
@@ -49,7 +51,13 @@ export function scan(dir) {
       skipped.push(name)
       continue
     }
-    sources.set(name, body.toString('utf8').replace(/\r\n?/g, '\n'))
+    sources.set(
+      name,
+      body
+        .toString('utf8')
+        .replace(/^\uFEFF/, '')
+        .replace(/\r\n?/g, '\n'),
+    )
   }
   if (!sources.size) throw Error('未找到可读的文本源码')
   let github = null
