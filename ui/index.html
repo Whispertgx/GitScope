@@ -28,6 +28,10 @@
         <select id="repo" aria-label="选择仓库"></select>
         <span id="rev"></span>
       </div>
+      <nav class="views" aria-label="浏览模式">
+        <button id="explore">源码地图</button>
+        <button id="timeline">提交历史</button>
+      </nav>
       <button id="about">索引说明</button>
     </header>
     <div id="layout">
@@ -63,6 +67,7 @@
           <div class="row">
             <button id="back" aria-label="返回上一步" title="返回上一步">←</button>
             <h1 id="title"></h1>
+            <button id="file-history" hidden></button>
           </div>
           <div class="row controls">
             <div class="switch" role="group" aria-label="关系图类型">
@@ -106,9 +111,70 @@
         </section>
       </main>
     </div>
+    <section id="history" aria-label="提交历史" hidden>
+      <div class="chronicle">
+        <div class="row">
+          <strong id="history-info"></strong>
+          <div id="history-totals"></div>
+        </div>
+        <div id="bars" aria-label="按提交排列的增删行数"></div>
+        <div class="row">
+          <span id="history-dates"></span>
+          <span id="scope-note"></span>
+        </div>
+      </div>
+      <div class="history-grid">
+        <section class="browse">
+          <div class="row">
+            <h2>提交记录</h2>
+            <span id="result-count"></span>
+          </div>
+          <select id="track" aria-label="按文件追踪"></select>
+          <label class="search">
+            <input
+              id="commit-query"
+              type="search"
+              placeholder="标题、作者、路径或提交号"
+              aria-label="搜索提交"
+            />
+            <kbd>/</kbd>
+          </label>
+          <div id="commits"></div>
+        </section>
+        <section class="change">
+          <div class="row">
+            <span id="byline"></span>
+            <a id="commit-link" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <h2 id="summary"></h2>
+          <div class="compare">
+            <label>
+              从
+              <select id="range-start" aria-label="对比起点"></select>
+            </label>
+            <label>
+              到
+              <select id="range-end" aria-label="对比终点"></select>
+            </label>
+            <button id="single">单次提交</button>
+          </div>
+          <div class="row change-files">
+            <span id="change-count"></span>
+            <select id="which-file" aria-label="查看变更文件"></select>
+            <button id="open-source">查看当前源码 ↗</button>
+          </div>
+          <div class="row diff-head">
+            <span>旧行　新行</span>
+            <div id="diff-count"></div>
+            <button id="context"></button>
+          </div>
+          <div id="diff" tabindex="0" aria-label="逐行差异"></div>
+        </section>
+      </div>
+    </section>
     <dialog id="details">
       <div class="row">
-        <h2>索引说明 · v0.3</h2>
+        <h2>索引说明 · v0.4</h2>
         <button id="close">关闭</button>
       </div>
       <div id="stats"></div>
@@ -124,7 +190,14 @@
         Python
         的「导入」显示语句指向的模块。调用图会继续查找包里转导出的定义。语言和测试筛选同时影响文件列表和图中的连线。
       </p>
-      <p>此报告包含源码。分享前请检查仓库内容和访问权限。</p>
+      <p>
+        「提交历史」独立于源码地图的筛选。合并提交与第一父提交比较。顶部统计所有文件的累计改动，二进制文件不计行数。搜索只过滤左侧列表。选择终点后调整起点，即可比较两版内容。
+      </p>
+      <p>
+        报告可能包含已删除的代码、提交标题和作者姓名。分享前请检查内容和权限。用
+        <code>--history 0</code>
+        可关闭历史收录。
+      </p>
       <div id="issues"></div>
     </dialog>
     <script src="viewer.js"></script>
