@@ -234,7 +234,18 @@ export function linkCurve(a, b, vertical = false, chain = false) {
   )
 }
 
-export function mountArchitecture({ $, el, button, repo, files, groups, open, source, impact }) {
+export function mountArchitecture({
+  $,
+  el,
+  button,
+  repo,
+  files,
+  groups,
+  open,
+  source,
+  impact,
+  includeTests = true,
+}) {
   const canvas = $('arch-canvas'),
     panel = $('arch-detail'),
     query = $('arch-search'),
@@ -268,7 +279,7 @@ export function mountArchitecture({ $, el, button, repo, files, groups, open, so
   const nodes = new Map(),
     arcs = []
   const only = $('arch-only')
-  tests.checked = true
+  tests.checked = includeTests
   tests.disabled = repo.files.every((f) => f.test) || repo.files.every((f) => !f.test)
   query.value = ''
   const folderName = (id) => id.split('/').at(-2) + '/'
@@ -644,10 +655,8 @@ export function mountArchitecture({ $, el, button, repo, files, groups, open, so
     } else {
       const file = node.files[0].name
       const fn = isCall() ? node.step.id : undefined
-      actions.append(
-        action('查看源码 ↗', () => source(file, node.step?.line, fn)),
-        action('分析影响 ↗', () => impact(file, fn)),
-      )
+      actions.append(action('查看源码 ↗', () => source(file, node.step?.line, fn)))
+      if (impact) actions.append(action('分析影响 ↗', () => impact(file, fn)))
     }
     if (!route) {
       const parent = foldersOf(node.id.replace(/\/$/, '')).at(-1)
