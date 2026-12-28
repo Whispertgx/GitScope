@@ -34,6 +34,7 @@
         <button id="timeline">提交历史</button>
         <button id="review">代码质量</button>
         <button id="impact-tab">影响范围</button>
+        <button id="compare-tab">对比演化</button>
       </nav>
       <button id="about">索引说明</button>
     </header>
@@ -116,7 +117,94 @@
         </section>
       </main>
     </div>
+    <section id="evolution" hidden aria-label="仓库对比与架构演化">
+      <div class="ev-toolbar">
+        <div class="ev-tabs">
+          <button id="ev-compare">仓库对比</button>
+          <button id="ev-evolve">架构演化</button>
+        </div>
+        <label class="tests">
+          <input type="checkbox" id="ev-tests" checked />
+          包含测试
+        </label>
+        <button class="q-link" id="ev-chart-save">导出趋势 SVG ↓</button>
+        <button class="q-link" id="ev-json">导出 JSON ↓</button>
+      </div>
+      <p class="q-note" id="ev-warning"></p>
+      <div id="ev-compare-body">
+        <div class="ev-scroll"><table aria-label="各仓库当前版本指标" id="ev-table"></table></div>
+        <p class="q-note">
+          同一行的横条按本行最大值缩放。文件依赖按有方向的文件对去重，平均出度为文件依赖数除以文件数。被引用次数按不同的引用方文件计，点路径查看源码。
+        </p>
+      </div>
+      <div id="ev-evolve-body" hidden>
+        <div id="ev-content">
+          <div class="ev-toolbar">
+            <label>
+              起点
+              <select id="ev-start" aria-label="演化起点"></select>
+            </label>
+            <label>
+              终点
+              <select id="ev-end" aria-label="演化终点"></select>
+            </label>
+            <button class="q-link" id="ev-previous" aria-label="终点前移">←</button>
+            <button class="q-link" id="ev-next" aria-label="终点后移">→</button>
+            <button class="q-link" id="ev-all">完整区间</button>
+          </div>
+          <div class="ev-plot">
+            <div id="ev-chart"></div>
+            <div class="ev-toolbar">
+              <select id="ev-metric" aria-label="趋势指标"></select>
+              <span id="ev-hover"></span>
+            </div>
+          </div>
+          <div id="ev-stats"></div>
+          <div class="ev-toolbar">
+            <button class="q-link" id="ev-base-map">起点架构图 ↗</button>
+            <button class="q-link" id="ev-end-map">终点架构图 ↗</button>
+            <button class="q-link" id="ev-history">查看区间代码差异 ↗</button>
+            <span class="q-note">点击柱子选终点，按住 Shift 点击选起点。</span>
+          </div>
+          <p id="ev-notes" class="q-note"></p>
+          <div class="ev-panel">
+            <div class="ev-toolbar">
+              <h2 id="ev-count"></h2>
+              <label class="search">
+                <input
+                  type="search"
+                  id="ev-query"
+                  aria-label="搜索依赖路径"
+                  placeholder="搜索依赖路径"
+                />
+                <kbd>/</kbd>
+              </label>
+              <select id="ev-kind" aria-label="依赖变化类型">
+                <option value="">全部变化</option>
+              </select>
+            </div>
+            <div id="ev-changes"></div>
+          </div>
+          <p class="q-note">
+            只比较起点和终点。改名沿用 Git
+            的追踪结果，同一文件对的引用次数不变时，单纯的行号移动不会列出。点击次数查看对应版本的源码。
+          </p>
+        </div>
+      </div>
+    </section>
+    <dialog id="ev-source">
+      <div class="row">
+        <strong id="ev-filename"></strong>
+        <button class="q-link" id="ev-close">关闭</button>
+      </div>
+      <pre id="ev-code" tabindex="0"></pre>
+    </dialog>
     <section id="architecture" hidden aria-label="仓库架构图">
+      <div id="arch-version" class="ev-toolbar" hidden>
+        <strong id="arch-version-label"></strong>
+        <button class="q-link" id="arch-rewind">← 返回架构演化</button>
+        <button class="q-link" id="arch-head">回到当前版本</button>
+      </div>
       <div class="a-toolbar">
         <label class="search">
           <input
@@ -367,6 +455,9 @@
       <p>
         「架构图」展示当前提交里能定位的文件引用。目录聚合会把同目录的文件合并，目录互相引用时，具体文件之间未必有环。图中保留没有已知引用的文件。导出的
         SVG 包含当前图的全部节点和连线，保留手动布局和高亮。
+      </p>
+      <p>
+        「仓库对比」采用每个仓库当前提交的索引。「架构演化」按主线提交重建当时的文件引用，按提交顺序等距排列。跨目录引用按顶层目录区分，根目录下的文件属于同一组。两种视图共用测试筛选，关闭后移除测试文件和它们参与的引用。静态分析可能漏掉运行时依赖。
       </p>
       <div id="issues"></div>
     </dialog>
