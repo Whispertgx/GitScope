@@ -365,14 +365,22 @@ class Index(ast.NodeVisitor):
         self.generic_visit(node)
 
 
-def analyze(sources):
+def analyze(sources, imports_only=False):
     project = Project(sources)
     files = {}
     for path, text in sources.items():
         index = Index(project, path, text)
         start = len(project.sites)
         try:
-            index.visit(ast.parse(text, filename=path))
+            tree = ast.parse(text, filename=path)
+            if imports_only:
+                # Resolve imports against this revision without retaining function
+                # bodies, call sites or symbol data for older snapshots.
+                for node in ast.walk(tree):
+                    if isinstance(node, (ast.Import, ast.ImportFrom)):
+                        index.visit(node)
+                continue
+            index.visit(tree)
         except (SyntaxError, ValueError, RecursionError) as exc:
             project.issues.append(
                 dict(
@@ -386,6 +394,9 @@ def analyze(sources):
                 0, dict(id=index.top, name="顶层", kind="module", line=1, column=1)
             )
         files[path] = dict(symbols=index.symbols, routines=index.routines, imports=index.imports)
+    if imports_only:
+        project.edges.sort(key=lambda e: (e["from"], e["line"], e["column"]))
+        return dict(edges=project.edges, issues=project.issues)
     calls, unresolved = project.link()
     return dict(
         files=files, calls=calls, unresolved=unresolved, edges=project.edges, issues=project.issues
@@ -395,4 +406,5 @@ def analyze(sources):
 if __name__ == "__main__":
     if sys.version_info < (3, 10):
         sys.exit("Python 3.10+ required")
-    print(json.dumps(analyze(json.loads(sys.stdin.buffer.read())), ensure_ascii=False))
+    result = analyze(json.loads(sys.stdin.buffer.read()), "--imports-only" in sys.argv)
+    print(json.dumps(result, ensure_ascii=False))
