@@ -64,20 +64,24 @@ function initial() {
   return chosen
 }
 function showView(name) {
+  if (name !== 'architecture' && restoreMap) restoreMap()
   for (const [tab, panel] of [
     ['explore', 'layout'],
     ['arch-tab', 'architecture'],
     ['timeline', 'history'],
     ['review', 'quality'],
     ['impact-tab', 'impact'],
+    ['compare-tab', 'evolution'],
   ]) {
     $(panel).hidden = name !== panel
     $(tab).setAttribute('aria-pressed', String(name === panel))
   }
   if (name === 'layout') wires()
 }
-let syncHistory, inspectFunction, architecture
+let historyView, inspectFunction, architecture, restoreMap, mapVersion, viewSource
 function load(index) {
+  restoreMap = null
+  const keepComparison = !$('evolution').hidden
   const keepArchitecture = !$('architecture').hidden
   const keepImpact = !$('impact').hidden
   const keepQuality = !$('quality').hidden
@@ -108,22 +112,47 @@ function load(index) {
     if (column !== undefined) display(site, line, column)
     if (matchMedia('(max-width: 840px)').matches) $(line && !id ? 'proof' : 'map').scrollIntoView()
   }
-  architecture = mountArchitecture({
-    $,
-    el,
-    button,
-    repo,
-    files,
-    groups: dependencyGroups,
-    source,
-    open: () => showView('architecture'),
-    impact: (file, id) => {
-      reveal(file, 0, id)
-      $('impact-current').click()
-    },
-  })
+  viewSource = source
+  function initMap(snapshot = repo, includeTests = true) {
+    const past = snapshot !== repo
+    $('arch-version').hidden = !past
+    restoreMap = past ? () => initMap() : null
+    if (past) {
+      $('arch-version-label').textContent =
+        snapshot.name + ' · ' + shortId(snapshot.rev) + ' · 区间快照'
+      $('arch-rewind').onclick = () => $('ev-evolve').click()
+      $('arch-head').onclick = () => {
+        initMap()
+        $('arch-tab').click()
+      }
+    }
+    architecture = mountArchitecture({
+      $,
+      el,
+      button,
+      repo: snapshot,
+      includeTests,
+      files: past ? new Map(snapshot.files.map((f) => [f.name, f])) : files,
+      groups: dependencyGroups,
+      source: past
+        ? (file, line) => comparison.showText(snapshot, file, line ? [line] : [])
+        : source,
+      open: () => showView('architecture'),
+      impact: past
+        ? null
+        : (file, id) => {
+            reveal(file, 0, id)
+            $('impact-current').click()
+          },
+    })
+  }
+  initMap()
+  mapVersion = (snapshot, tests) => {
+    initMap(snapshot, tests)
+    $('arch-tab').click()
+  }
   const impact = mountImpact({
-    showPath: architecture.showPath,
+    showPath: (...args) => architecture.showPath(...args),
     $,
     el,
     button,
@@ -135,7 +164,7 @@ function load(index) {
     active: () => ({ name: active, id: current }),
     open: () => showView('impact'),
   })
-  syncHistory = mountHistory({
+  historyView = mountHistory({
     impact,
     $,
     el,
@@ -162,6 +191,7 @@ function load(index) {
     },
   })
   visit(initial())
+  if (keepComparison) comparison.refresh()
   if (keepArchitecture) $('arch-tab').click()
   if (keepImpact) $('impact-tab').click()
   if (keepQuality) $('review').click()
@@ -278,7 +308,7 @@ function visit(name, line = 0, id = null, back = false) {
   if (!back && active && (active !== name || current !== id))
     trail.push({ name: active, id: current })
   active = name
-  syncHistory(name)
+  historyView.sync(name)
   current = id
   const f = files.get(active)
   $('impact-current').textContent = id ? '函数影响 ↗' : '文件影响 ↗'
@@ -638,15 +668,18 @@ $('query').onkeydown = (e) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  const target = !$('architecture').hidden
-    ? $('arch-search')
-    : !$('impact').hidden
-      ? $('impact-search')
-      : !$('quality').hidden
-        ? $('quality-query')
-        : $('history').hidden
-          ? $('query')
-          : $('commit-query')
+  if ($('ev-source').open) return
+  const target = !$('evolution').hidden
+    ? $('ev-query')
+    : !$('architecture').hidden
+      ? $('arch-search')
+      : !$('impact').hidden
+        ? $('impact-search')
+        : !$('quality').hidden
+          ? $('quality-query')
+          : $('history').hidden
+            ? $('query')
+            : $('commit-query')
   if (
     e.key === '/' &&
     !target.disabled &&
@@ -685,6 +718,22 @@ $('back').onclick = () => {
 for (const id of tabs) $(id).onclick = () => display(id)
 $('about').onclick = () => $('details').showModal()
 $('close').onclick = () => $('details').close()
+const comparison = mountComparison({
+  $,
+  el,
+  button,
+  repos,
+  groups: dependencyGroups,
+  range: compareRange,
+  showView,
+  switchRepo: (i) => {
+    $('repo').value = i
+    $('repo').onchange()
+  },
+  openMap: (snapshot, tests) => mapVersion(snapshot, tests),
+  openSource: (name) => viewSource(name),
+  historyRange: (a, b) => historyView.openRange(a, b),
+})
 load(0)
 new ResizeObserver(wires).observe($('graph'))
 
