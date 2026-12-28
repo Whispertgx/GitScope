@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="232" viewBox="0 0 960 232" role="img" aria-label="wavelink · 文件依赖随提交变化">
+  <rect width="960" height="232" fill="#15262f" rx="10"/>
+  <text x="24" y="31" fill="#f0f8f9" font-size="16" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="start">wavelink  /  文件依赖 · 含测试</text>
+  <text x="716" y="31" fill="#ffd5a0" font-size="14" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="end">起点 ffdd565 · 3</text>
+  <text x="932" y="31" fill="#a2f2c9" font-size="14" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="end">终点 adcd1c7 · 346</text>
+  <line x1="68" x2="932" y1="188" y2="188" stroke="#37505c" stroke-dasharray="none"/>
+  <text x="58" y="192" fill="#a9c3ca" font-size="12" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="end">0</text>
+  <line x1="68" x2="932" y1="124.5" y2="124.5" stroke="#37505c" stroke-dasharray="4 5"/>
+  <text x="58" y="128.5" fill="#a9c3ca" font-size="12" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="end">173</text>
+  <line x1="68" x2="932" y1="61" y2="61" stroke="#37505c" stroke-dasharray="4 5"/>
+  <text x="58" y="65" fill="#a9c3ca" font-size="12" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="end">346</text>
+  <rect x="71.39428571428572" y="186" width="24.06857142857143" height="2" fill="#465f6c" rx="2"/>
+  <rect x="102.25142857142858" y="186" width="24.06857142857143" height="2" fill="#ffd5a0" rx="2"/>
+  <rect x="133.10857142857142" y="184.69653179190752" width="24.06857142857143" height="3.3034682080924855" fill="#6ab99f" rx="2"/>
+  <rect x="163.96571428571426" y="181.7601156069364" width="24.06857142857143" height="6.2398843930635834" fill="#6ab99f" rx="2"/>
+  <rect x="194.82285714285715" y="178.08959537572255" width="24.06857142857143" height="9.910404624277456" fill="#6ab99f" rx="2"/>
+  <rect x="225.67999999999998" y="175.15317919075144" width="24.06857142857143" height="12.846820809248555" fill="#6ab99f" rx="2"/>
+  <rect x="256.53714285714284" y="170.7485549132948" width="24.06857142857143" height="17.251445086705203" fill="#6ab99f" rx="2"/>
+  <rect x="287.39428571428573" y="165.97687861271677" width="24.06857142857143" height="22.023121387283236" fill="#6ab99f" rx="2"/>
+  <rect x="318.2514285714286" y="163.77456647398844" width="24.06857142857143" height="24.22543352601156" fill="#6ab99f" rx="2"/>
+  <rect x="349.10857142857145" y="160.10404624277456" width="24.06857142857143" height="27.895953757225435" fill="#6ab99f" rx="2"/>
+  <rect x="379.9657142857143" y="155.33236994219652" width="24.06857142857143" height="32.66763005780347" fill="#6ab99f" rx="2"/>
+  <rect x="410.8228571428572" y="149.09248554913296" width="24.06857142857143" height="38.907514450867055" fill="#6ab99f" rx="2"/>
+  <rect x="441.68" y="142.1184971098266" width="24.06857142857143" height="45.88150289017341" fill="#6ab99f" rx="2"/>
+  <rect x="472.5371428571429" y="137.34682080924856" width="24.06857142857143" height="50.653179190751445" fill="#6ab99f" rx="2"/>
+  <rect x="503.39428571428573" y="131.10693641618496" width="24.06857142857143" height="56.89306358381503" fill="#6ab99f" rx="2"/>
+  <rect x="534.2514285714286" y="124.13294797687861" width="24.06857142857143" height="63.86705202312139" fill="#6ab99f" rx="2"/>
+  <rect x="565.1085714285715" y="117.89306358381504" width="24.06857142857143" height="70.10693641618496" fill="#6ab99f" rx="2"/>
+  <rect x="595.9657142857143" y="113.48843930635839" width="24.06857142857143" height="74.51156069364161" fill="#6ab99f" rx="2"/>
+  <rect x="626.8228571428572" y="108.34971098265896" width="24.06857142857143" height="79.65028901734104" fill="#6ab99f" rx="2"/>
+  <rect x="657.6800000000001" y="101.3757225433526" width="24.06857142857143" height="86.6242774566474" fill="#6ab99f" rx="2"/>
+  <rect x="688.5371428571428" y="92.56647398843931" width="24.06857142857143" height="95.43352601156069" fill="#6ab99f" rx="2"/>
+  <rect x="719.3942857142857" y="83.75722543352602" width="24.06857142857143" height="104.24277456647398" fill="#6ab99f" rx="2"/>
+  <rect x="750.2514285714286" y="77.15028901734104" width="24.06857142857143" height="110.84971098265896" fill="#6ab99f" rx="2"/>
+  <rect x="781.1085714285715" y="73.84682080924856" width="24.06857142857143" height="114.15317919075144" fill="#6ab99f" rx="2"/>
+  <rect x="811.9657142857143" y="73.84682080924856" width="24.06857142857143" height="114.15317919075144" fill="#6ab99f" rx="2"/>
+  <rect x="842.8228571428572" y="66.50578034682081" width="24.06857142857143" height="121.49421965317919" fill="#6ab99f" rx="2"/>
+  <rect x="873.6800000000001" y="63.569364161849705" width="24.06857142857143" height="124.4306358381503" fill="#6ab99f" rx="2"/>
+  <rect x="904.5371428571428" y="61" width="24.06857142857143" height="127" fill="#a2f2c9" rx="2"/>
+  <text x="68" y="215" fill="#a9c3ca" font-size="13" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="start">2026-10-28</text>
+  <text x="500" y="215" fill="#a9c3ca" font-size="13" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="middle">28 次主线提交</text>
+  <text x="932" y="215" fill="#a9c3ca" font-size="13" font-family="ui-monospace, Menlo, monospace" font-weight="400" text-anchor="end">2026-11-01</text>
+</svg>
