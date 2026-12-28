@@ -2737,3 +2737,140 @@ button.q-row[aria-pressed='true'],
 .public-note button {
   margin-left: 12px;
 }
+
+/* Source navigation */
+#search-modes,
+#hit-pages,
+.line-tools {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#search-modes {
+  background: #edf1ef;
+  border-radius: 7px;
+  padding: 3px;
+  flex: none;
+}
+#search-modes button {
+  flex: 1;
+  color: #536662;
+  font-size: 13px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  padding: 5px 4px;
+}
+#search-modes [aria-pressed='true'] {
+  background: white;
+  border-color: #d9e4de;
+  color: #14523d;
+  font-weight: 600;
+  box-shadow: 0 1px 2px #1735270d;
+}
+#matches-info,
+#search-modes,
+#hit-pages {
+  grid-column: 1/-1;
+}
+#matches-info {
+  line-height: 1.55;
+  white-space: normal;
+  color: #516761;
+}
+#hit-pages {
+  justify-content: space-between;
+}
+.hit {
+  width: 100%;
+  display: block;
+  padding: 10px 6px;
+  text-align: left;
+  border-bottom: 1px solid #edf0ef;
+}
+.hit strong,
+.hit code {
+  display: block;
+  font: 12px/1.55 var(--mono);
+  overflow-wrap: anywhere;
+}
+.hit strong {
+  color: #19634a;
+  font-weight: 600;
+}
+.hit code {
+  color: #51616c;
+  margin-top: 4px;
+  white-space: pre-wrap;
+}
+.hit:hover,
+.hit:focus-visible {
+  background: #edf7f2;
+}
+.codehead {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+.codehead strong {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.line-tools {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.line-tools input {
+  width: 74px;
+  background: white;
+  border: 1px solid #c8d5cf;
+  border-radius: 4px;
+  padding: 4px;
+}
+.line-tools button:not(:disabled):hover {
+  background: #d5ede1;
+  color: #21553e;
+}
+.line-tools button {
+  min-height: 28px;
+}
+@media (max-width: 640px) {
+  .line-tools {
+    margin: 0;
+    gap: 4px;
+    flex-basis: 100%;
+    font-size: 11px;
+  }
+  .line-tools input {
+    width: 60px;
+  }
+  .line-tools button {
+    padding-inline: 5px;
+  }
+  .codehead {
+    white-space: normal;
+    overflow: visible;
+  }
+  #list.results {
+    max-height: 215px;
+  }
+}
+#loading strong:before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #bdd8cc;
+  border-top-color: #18593e;
+  border-radius: 50%;
+  vertical-align: middle;
+  margin-right: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #loading:not(:has(button)) strong:before {
+    animation: spin 0.85s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
