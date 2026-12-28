@@ -46,6 +46,8 @@ if (!args.length || args.includes('--help')) {
           '\n' +
           ui('architecture.js') +
           '\n' +
+          ui('evolution.js') +
+          '\n' +
           ui('viewer.js') +
           '</script>',
       )
@@ -56,6 +58,7 @@ if (!args.length || args.includes('--help')) {
         r.name,
         r.rev.slice(0, 7),
         (r.history?.commits.length ?? 0) + ' commits',
+        (r.history?.frames?.filter((f) => !f.gap).length ?? 0) + ' snapshots',
         r.files.length + ' files',
         r.files.reduce((n, f) => n + f.routines.filter((fn) => fn.complexity > 10).length, 0) +
           ' functions above CC 10 (incl. tests)',
