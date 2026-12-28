@@ -2699,3 +2699,41 @@ button.q-row[aria-pressed='true'],
     max-width: 118px;
   }
 }
+
+/* Hosted reports keep their project index one click away. */
+.public-report .brand {
+  color: white;
+  text-decoration: none;
+}
+.public-report .brand:hover {
+  color: var(--mint);
+}
+#loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 16px;
+  z-index: 50;
+  background: var(--paper);
+  padding: 24px;
+}
+#loading a {
+  color: #216350;
+}
+.public-note {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #14242d;
+  color: white;
+  padding: 12px;
+  z-index: 30;
+  border-radius: 7px;
+}
+.public-note button {
+  margin-left: 12px;
+}
