@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      name="description"
+      content="在浏览器里追踪 GitScope、FieldLab 和 WaveLink 的文件依赖、函数调用和提交历史。"
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>GitScope · 仓库索引</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+        --ink: #14262e;
+        --line: #dbe1df;
+        color: var(--ink);
+        background: #f4f6f5;
+        margin: 0;
+        font:
+          14px/1.55 -apple-system,
+          BlinkMacSystemFont,
+          'PingFang SC',
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      h1,
+      h2,
+      p {
+        margin: 0;
+      }
+      a {
+        color: inherit;
+        text-decoration: none;
+      }
+      a:hover {
+        color: #197254;
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #4ca991;
+        outline-offset: 3px;
+      }
+      header {
+        background: #101c23;
+        color: white;
+      }
+      header > div,
+      main,
+      footer {
+        width: min(1140px, 92%);
+        margin: auto;
+      }
+      header > div,
+      .heading,
+      nav,
+      footer,
+      .graph div,
+      .example,
+      .input {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      header > div {
+        height: 68px;
+        justify-content: flex-start;
+      }
+      header strong {
+        font-size: 22px;
+        letter-spacing: -0.6px;
+      }
+      header span {
+        font: 12px var(--mono);
+        color: #a8b7bd;
+      }
+      header a {
+        margin-left: auto;
+        color: #d6e5e9;
+        font-size: 13px;
+      }
+      header a:hover {
+        color: #adf0c8;
+      }
+      main {
+        padding-block: clamp(32px, 6vh, 70px) 36px;
+      }
+      h1 {
+        font-size: clamp(26px, 3vw, 34px);
+        letter-spacing: -0.6px;
+      }
+      .intro p,
+      article p,
+      footer {
+        color: #596970;
+      }
+      .intro {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+        gap: 20px;
+        margin-bottom: 24px;
+      }
+      .intro p {
+        margin-top: 5px;
+      }
+      .search {
+        width: min(44%, 420px);
+        position: relative;
+      }
+      .input {
+        padding: 10px 14px;
+        border: 1px solid #c8d2d0;
+        border-radius: 7px;
+        background: #fff;
+        color: #61716f;
+      }
+      .input:focus-within {
+        border-color: #419372;
+        box-shadow: 0 0 0 3px #e0ede6;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        font: inherit;
+        outline: none;
+        border: 0;
+        color: var(--ink);
+      }
+      kbd {
+        font: 12px var(--mono);
+        color: #6e7c7b;
+        border: 1px solid var(--line);
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      #matches {
+        position: absolute;
+        inset: calc(100% + 7px) 0 auto;
+        background: #fff;
+        border-radius: 8px;
+        max-height: 52vh;
+        overflow: auto;
+        z-index: 1;
+        border: 1px solid var(--line);
+        box-shadow: 0 14px 30px #18313017;
+      }
+      #matches a,
+      #matches p {
+        display: block;
+        padding: 10px 15px;
+        overflow-wrap: anywhere;
+      }
+      #matches a {
+        font: 600 13px/1.5 var(--mono);
+      }
+      #matches small {
+        display: block;
+        color: #66797c;
+        font: 12px/1.5 var(--mono);
+        margin-top: 3px;
+      }
+      #matches a:hover,
+      #matches .selected {
+        background: #e8f3ed;
+      }
+      section {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+      article {
+        --accent: #9de5be;
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 20px 20px 0;
+        overflow: hidden;
+      }
+      .fieldlab {
+        --accent: #88c8ff;
+      }
+      .wavelink {
+        --accent: #f2c083;
+      }
+      h2 {
+        font-size: 23px;
+        letter-spacing: -0.5px;
+      }
+      .hash {
+        font: 12px var(--mono);
+        color: #56696d;
+      }
+      article p {
+        font-size: 13px;
+        margin-top: 3px;
+      }
+      .graph {
+        display: block;
+        background: #152730;
+        color: #c7d5da;
+        padding: 14px 16px;
+        border-radius: 7px;
+        margin-top: 20px;
+        font-size: 12px;
+      }
+      .graph:hover {
+        color: white;
+        background: #1b323c;
+      }
+      .graph svg {
+        display: block;
+        width: 100%;
+        margin: 6px 0 12px;
+        fill: var(--accent);
+        border-bottom: 1px solid #53616a;
+        background: repeating-linear-gradient(to top, transparent 0 24%, #39505a 24% 25%);
+      }
+      .graph strong {
+        font: 600 19px var(--mono);
+        color: var(--accent);
+      }
+      .graph rect:hover {
+        fill: white;
+      }
+      nav {
+        padding-block: 17px;
+        color: #244d47;
+        font-size: 13px;
+      }
+      .example {
+        padding: 16px 20px;
+        margin-inline: -20px;
+        color: #253a41;
+        border-top: 1px solid var(--line);
+        background: #fcfdfc;
+        font-size: 13px;
+        font-weight: 550;
+      }
+      .example:hover {
+        background: #edf6f2;
+      }
+      .example span {
+        font-size: 18px;
+      }
+      .compare {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding-top: 22px;
+        gap: 16px;
+      }
+      .compare p {
+        font-size: 13px;
+        color: #576c71;
+      }
+      .compare a {
+        background: #215a4a;
+        color: #fff;
+        padding: 9px 15px;
+        border-radius: 6px;
+        white-space: nowrap;
+      }
+      .compare a:hover {
+        background: #174337;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        padding-block: 18px 32px;
+        font-size: 12px;
+        flex-wrap: wrap;
+      }
+      footer a {
+        color: #22634e;
+      }
+      @media (max-width: 900px) {
+        section {
+          gap: 10px;
+        }
+        article {
+          padding: 14px 12px 0;
+        }
+        .example {
+          margin-inline: -12px;
+          padding: 12px;
+        }
+        .hash {
+          font-size: 11px;
+        }
+        h2 {
+          font-size: 20px;
+        }
+      }
+      @media (max-width: 760px) {
+        section {
+          grid-template-columns: 1fr;
+          gap: 18px;
+        }
+        .intro,
+        .compare {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .search {
+          width: 100%;
+        }
+        main {
+          padding: 24px 0;
+        }
+        .compare a {
+          text-align: center;
+        }
+        .graph svg {
+          height: 80px;
+        }
+        article {
+          padding: 18px 18px 0;
+        }
+        .example {
+          margin-inline: -18px;
+          padding: 15px 18px;
+        }
+        .intro {
+          margin-bottom: 16px;
+          gap: 14px;
+        }
+        header > div {
+          height: 56px;
+        }
+        #matches {
+          max-height: 45dvh;
+        }
+        header a {
+          font-size: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="#b4f2cb" />
+          <path d="M10 9v14m0-5c0-5 12 0 12-8" stroke="#18231f" stroke-width="2.3" />
+          <g fill="#18231f">
+            <circle cx="10" cy="8" r="3" />
+            <circle cx="10" cy="24" r="3" />
+            <circle cx="22" cy="9" r="3" />
+          </g>
+        </svg>
+        <strong>GitScope</strong>
+        <span>v0.9</span>
+        <a href="https://github.com/Whispertgx/GitScope">GitHub ↗</a>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>仓库索引</h1>
+          <p>从目录看依赖，或直接查找文件和函数。</p>
+        </div>
+        <div class="search">
+          <label class="input">
+            <svg
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              viewBox="0 0 20 20"
+              aria-hidden="true"
+            >
+              <circle cx="8" cy="8" r="5.5" />
+              <path d="m12 12 5 5" />
+            </svg>
+            <input
+              type="search"
+              id="lookup"
+              autocomplete="off"
+              aria-label="搜索全部仓库"
+              placeholder="搜索全部仓库，如 decode"
+              aria-controls="matches"
+            />
+            <kbd>/</kbd>
+          </label>
+          <div id="matches" hidden></div>
+        </div>
+      </div>
+      <section aria-label="项目"><!--projects--></section>
+      <div class="compare">
+        <p>每根柱子代表一次主线提交。各图独立缩放，依赖按文件对去重，包含测试文件。</p>
+        <a href="explore.html?view=compare">对比三个仓库 →</a>
+      </div>
+    </main>
+    <footer>
+      <span>数据来自上方标注的公开提交。进入项目后按需加载源码。</span>
+      <a href="https://github.com/Whispertgx/GitScope#在本机试一遍">分析自己的仓库 ↗</a>
+    </footer>
+    <script id="lookup-data" type="application/json">
+      <!--search-->
+    </script>
+    <script type="module" src="site.js?v=SITE_VERSION"></script>
+  </body>
+</html>
