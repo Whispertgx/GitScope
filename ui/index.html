@@ -30,6 +30,7 @@
       </div>
       <nav class="views" aria-label="浏览模式">
         <button id="explore">源码地图</button>
+        <button id="arch-tab">架构图</button>
         <button id="timeline">提交历史</button>
         <button id="review">代码质量</button>
         <button id="impact-tab">影响范围</button>
@@ -115,6 +116,62 @@
         </section>
       </main>
     </div>
+    <section id="architecture" hidden aria-label="仓库架构图">
+      <div class="a-toolbar">
+        <label class="search">
+          <input
+            type="search"
+            id="arch-search"
+            aria-label="在架构图中定位文件"
+            placeholder="查找文件或目录"
+          />
+          <kbd>/</kbd>
+        </label>
+        <div id="arch-tools">
+          <button id="arch-collapse">收起目录</button>
+          <button id="arch-expand">全部展开</button>
+          <label class="tests">
+            <input type="checkbox" id="arch-tests" />
+            包含测试
+          </label>
+        </div>
+        <strong id="arch-mode" hidden></strong>
+        <label class="tests" id="arch-only-label" hidden>
+          <input type="checkbox" id="arch-only" />
+          只看路径
+        </label>
+        <button class="q-link" id="arch-exit" hidden>返回全图</button>
+        <button id="arch-export">导出 SVG ↓</button>
+      </div>
+      <div class="a-body">
+        <div class="a-board">
+          <div class="row a-caption">
+            <strong id="arch-summary"></strong>
+            <span>箭头指向依赖项</span>
+          </div>
+          <svg
+            id="arch-canvas"
+            xmlns="http://www.w3.org/2000/svg"
+            tabindex="0"
+            aria-label="依赖图，方向键平移，加减键缩放，0 键适应画布"
+          ></svg>
+          <div class="row a-bottom">
+            <span>拖动节点或空白处 · 滚轮缩放</span>
+            <div class="a-zoom">
+              <button id="arch-out" aria-label="缩小">−</button>
+              <span id="arch-scale"></span>
+              <button id="arch-in" aria-label="放大">+</button>
+              <button id="arch-fit">适应画布</button>
+              <button id="arch-reset">重新布局</button>
+            </div>
+          </div>
+        </div>
+        <section id="arch-detail" aria-label="节点与引用详情"></section>
+      </div>
+      <p class="q-note">
+        目录内的引用保留在详情里。两点间的数字表示引用位置数。要在图中追踪一条路径，在「影响范围」选好结果后点「在架构图中查看」。
+      </p>
+    </section>
     <section id="history" aria-label="提交历史" hidden>
       <div class="chronicle">
         <div class="row">
@@ -271,7 +328,7 @@
     </section>
     <dialog id="details">
       <div class="row">
-        <h2>索引说明 · v0.6</h2>
+        <h2>索引说明 · v0.7</h2>
         <button id="close">关闭</button>
       </div>
       <div id="stats"></div>
@@ -306,6 +363,10 @@
         「影响范围」从起点反向查找引用方或调用方。直接依赖算一层，同一节点按最短距离计一次。
         列表筛选不改变顶部统计和导出内容。历史变更按文件映射到当前版本，无法映射的文件会列在起点下方。
         未定位调用和动态路径可能缺失，结果可用来挑选回归测试。
+      </p>
+      <p>
+        「架构图」展示当前提交里能定位的文件引用。目录聚合会把同目录的文件合并，目录互相引用时，具体文件之间未必有环。图中保留没有已知引用的文件。导出的
+        SVG 包含当前图的全部节点和连线，保留手动布局和高亮。
       </p>
       <div id="issues"></div>
     </dialog>
