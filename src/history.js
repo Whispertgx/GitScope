@@ -13,54 +13,72 @@ export function depthOf(value) {
 
 // Git emits the raw records first, then numstat. Read NUL-delimited names
 // separately so that tabs, line breaks and rename pairs stay unambiguous.
-function changesFor(git, commit) {
-  const fields = git([
-    'diff-tree',
-    '--root',
-    '--no-commit-id',
-    '-r',
-    '-z',
-    '--raw',
-    '--numstat',
-    '--no-abbrev',
-    '--no-relative',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--find-renames=50%',
-    ...(commit.parent ? [commit.parent] : []),
-    commit.sha,
-    '--',
-  ])
-    .toString()
-    .split('\0')
-  const changes = []
+function loadBatch(git, batch) {
+  const live = batch.filter((c) => !c.boundary)
+  for (const commit of batch) commit.changes = []
+  if (!live.length) return
+  // Explicit parents keep merge diffs first-parent only. --always also
+  // writes a header for commits whose trees are identical.
+  let raw
+  try {
+    raw = git(
+      [
+        'diff-tree',
+        '--stdin',
+        '--always',
+        '--root',
+        '-r',
+        '-z',
+        '--raw',
+        '--numstat',
+        '--no-abbrev',
+        '--no-relative',
+        '--no-ext-diff',
+        '--no-textconv',
+        '--find-renames=50%',
+      ],
+      live.map((c) => [c.sha, c.parent].filter(Boolean).join(' ') + '\n').join(''),
+    )
+  } catch (error) {
+    if (error.code !== 'ENOBUFS' || live.length < 2) throw error
+    const mid = Math.floor(live.length / 2)
+    loadBatch(git, live.slice(0, mid))
+    loadBatch(git, live.slice(mid))
+    return
+  }
+  const fields = raw.toString().split('\0')
   let i = 0
-  while (fields[i]?.startsWith(':')) {
-    const [beforeMode, afterMode, before, after, status] = fields[i++].slice(1).split(' ')
-    const old = fields[i++]
-    const path = status[0] === 'R' ? fields[i++] : old
-    changes.push({
-      path,
-      ...(old === path ? {} : { old }),
-      status: status[0],
-      before: beforeMode === '000000' ? null : before,
-      after: afterMode === '000000' ? null : after,
-      beforeMode,
-      afterMode,
-    })
+  for (const commit of live) {
+    if (fields[i++] !== commit.sha) throw Error('Git 提交顺序与历史记录不匹配')
+    const changes = []
+    while (fields[i]?.startsWith(':')) {
+      const [beforeMode, afterMode, before, after, status] = fields[i++].slice(1).split(' ')
+      const old = fields[i++]
+      const path = status[0] === 'R' ? fields[i++] : old
+      changes.push({
+        path,
+        ...(old === path ? {} : { old }),
+        status: status[0],
+        before: beforeMode === '000000' ? null : before,
+        after: afterMode === '000000' ? null : after,
+        beforeMode,
+        afterMode,
+      })
+    }
+    for (const change of changes) {
+      const match = fields[i++]?.match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/)
+      if (!match) throw Error('无法读取 Git 行数统计')
+      const old = match[3] || fields[i++]
+      const path = match[3] || fields[i++]
+      if (path !== change.path || old !== (change.old ?? change.path))
+        throw Error('Git 统计与文件路径不匹配')
+      change.binary = match[1] === '-'
+      change.add = change.binary ? 0 : Number(match[1])
+      change.del = change.binary ? 0 : Number(match[2])
+    }
+    commit.changes = changes
   }
-  for (const change of changes) {
-    const match = fields[i++]?.match(/^(\d+|-)\t(\d+|-)\t([\s\S]*)$/)
-    if (!match) throw Error('无法读取 Git 行数统计')
-    const old = match[3] || fields[i++]
-    const path = match[3] || fields[i++]
-    if (path !== change.path || old !== (change.old ?? change.path))
-      throw Error('Git 统计与文件路径不匹配')
-    change.binary = match[1] === '-'
-    change.add = change.binary ? 0 : Number(match[1])
-    change.del = change.binary ? 0 : Number(match[2])
-  }
-  return changes
+  if (i !== fields.length - 1 || fields[i] !== '') throw Error('Git 变更记录未完整解析')
 }
 
 // Apply renames as a batch. An unrelated file reusing a deleted path must
@@ -148,16 +166,23 @@ export function readHistory(git, rev, depth = defaultDepth) {
     .split('\0')
   rows.pop()
   const commits = []
-  let count = 0
-  for (let i = 0; i < rows.length && commits.length < depth; i += 5) {
+  const pending = []
+  for (let i = 0; i < rows.length && pending.length < depth; i += 5) {
     const [sha, parents, date, author, title] = rows.slice(i, i + 5)
     const parent = parents.split(' ')[0] || null
     const boundary = shallow && !parent
     const commit = { sha, parent, date, author, title, merge: parents.includes(' '), boundary }
-    commit.changes = boundary ? [] : changesFor(git, commit)
-    if (count + commit.changes.length > changeLimit) break
-    count += commit.changes.length
-    commits.push(commit)
+    pending.push(commit)
+  }
+  let count = 0
+  batches: for (let i = 0; i < pending.length; i += 32) {
+    const batch = pending.slice(i, i + 32)
+    loadBatch(git, batch)
+    for (const commit of batch) {
+      if (count + commit.changes.length > changeLimit) break batches
+      count += commit.changes.length
+      commits.push(commit)
+    }
   }
   commits.reverse()
   assignTracks(commits)
