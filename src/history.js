@@ -78,7 +78,7 @@ function assignTracks(commits) {
   }
 }
 
-function eligible(path, mode) {
+export function eligible(path, mode) {
   return (
     mode.startsWith('100') &&
     (supported(path) || /\.md$/i.test(path)) &&
