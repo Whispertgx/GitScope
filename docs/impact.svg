@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" role="img" aria-labelledby="title desc">
+  <title id="title">GitScope · calls.js → cli.js</title>
+  <desc id="desc">沿引用关系反向查找，经过 analyze.js 后，可经 history.js 或 repository.js 到达 cli.js。沿调用关系则需要六步。</desc>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M1 1L8 5 1 9" fill="none" stroke="#95d6b4" stroke-width="1.6"/></marker>
+    <style>
+      text{font:15px ui-monospace,SFMono-Regular,Consolas,monospace;fill:#eff7f6}
+      .section{font-weight:600;font-size:16px}
+      .note{font-size:13px;fill:#a7bcc6}
+      .mint{fill:#abf1c9}
+      .link{stroke:#95d6b4;stroke-width:2;fill:none;marker-end:url(#head)}
+      .node{fill:#243641;stroke:#45616e}
+    </style>
+  </defs>
+  <rect width="960" height="330" rx="12" fill="#15212a"/>
+  <text x="27" y="33" class="section">File impact</text>
+  <text x="933" y="33" class="note" text-anchor="end">2 shortest paths · 3 hops</text>
+  <g class="link">
+    <path d="M176 111H245"/>
+    <path d="M407 111C456 111 452 77 498 77"/>
+    <path d="M407 111C456 111 452 145 498 145"/>
+    <path d="M697 77C743 77 743 111 789 111"/>
+    <path d="M697 145C743 145 743 111 789 111"/>
+  </g>
+  <g text-anchor="middle">
+    <rect x="27" y="89" width="149" height="44" rx="7" fill="#25453d" stroke="#81cba9"/>
+    <text x="101" y="116" class="mint">calls.js</text>
+    <rect x="248" y="89" width="159" height="44" rx="7" class="node"/>
+    <text x="327" y="116">analyze.js</text>
+    <rect x="501" y="55" width="196" height="44" rx="7" class="node"/>
+    <text x="599" y="82">history.js</text>
+    <rect x="501" y="123" width="196" height="44" rx="7" class="node"/>
+    <text x="599" y="150">repository.js</text>
+    <rect x="792" y="89" width="141" height="44" rx="7" class="node"/>
+    <text x="862" y="116">cli.js</text>
+    <text x="101" y="154" class="note">start</text>
+    <text x="327" y="154" class="note">L1</text>
+    <text x="862" y="154" class="note">L1 / L4</text>
+  </g>
+  <path d="M27 192H933" stroke="#38505d"/>
+  <text x="27" y="223" class="section">Function impact</text>
+  <text x="933" y="223" class="note" text-anchor="end">6 hops · call sites</text>
+  <path d="M85 257H871" stroke="#66887d" stroke-width="2" marker-end="url(#head)"/>
+  <g fill="#abf1c9" text-anchor="middle">
+    <circle cx="85" cy="257" r="5"/><circle cx="224" cy="257" r="4"/><circle cx="346" cy="257" r="4"/><circle cx="478" cy="257" r="4"/><circle cx="610" cy="257" r="4"/><circle cx="739" cy="257" r="4"/><circle cx="875" cy="257" r="5"/>
+    <text x="85" y="285" class="mint">collectCalls</text><text x="224" y="285">script</text><text x="346" y="285">read</text><text x="478" y="285">extract</text><text x="610" y="285">analyze</text><text x="739" y="285">scan</text><text x="875" y="285">cli.js</text>
+    <text x="85" y="307" class="note">start</text><text x="224" y="307" class="note">L30</text><text x="346" y="307" class="note">L101</text><text x="478" y="307" class="note">L132 / L139</text><text x="610" y="307" class="note">L193</text><text x="739" y="307" class="note">L80</text><text x="875" y="307" class="note">L26</text>
+  </g>
+</svg>
