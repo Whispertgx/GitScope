@@ -41,8 +41,12 @@
     <div id="layout">
       <aside>
         <div class="row">
-          <h2>文件与符号</h2>
+          <h2>仓库检索</h2>
           <span id="total"></span>
+        </div>
+        <div id="search-modes" role="group" aria-label="搜索范围">
+          <button id="names-mode" aria-pressed="true">文件与符号</button>
+          <button id="text-mode" aria-pressed="false">源码正文</button>
         </div>
         <label class="search">
           <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true">
@@ -64,7 +68,12 @@
             显示测试文件
           </label>
         </div>
+        <div id="matches-info" class="sub" role="status" hidden></div>
         <div id="list"></div>
+        <div id="hit-pages" hidden>
+          <button id="hit-prev" class="q-link">上一页</button>
+          <button id="hit-next" class="q-link">下一页</button>
+        </div>
       </aside>
       <main>
         <div class="row title">
@@ -416,10 +425,15 @@
     </section>
     <dialog id="details">
       <div class="row">
-        <h2>索引说明 · v0.7</h2>
+        <h2>索引说明 · v1.0</h2>
         <button id="close">关闭</button>
       </div>
       <div id="stats"></div>
+      <p>
+        按
+        <kbd>/</kbd>
+        聚焦搜索。源码地图中可切换到「源码正文」，按原文逐行匹配，区分大小写。回车打开首条匹配，在源码上方输入行号可直接跳转。
+      </p>
       <p>
         从本地 Git 提交读取 Python、JS、TS、HTML 和 CSS
         文件。选「函数调用」查看直接调用方和被调用方。点中间节点看定义，点两侧看调用位置。多次调用可以逐处切换。
