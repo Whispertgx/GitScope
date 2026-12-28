@@ -1,8 +1,8 @@
 # GitScope
 
-GitScope 把本地 Git 仓库做成一份离线 HTML 报告。改一个函数之前，可以先查谁在调用它，哪些模块依赖它，哪些测试值得重跑。
+GitScope 把一个或多个本地 Git 仓库做成一份离线 HTML 报告。你可以从一条依赖查到具体的导入语句，回到旧提交看它何时出现，也可以在改动函数前查找值得重跑的测试。
 
-![WaveLink 的目录依赖图，实验和测试都引用了 src，工具目录没有跨目录引用](docs/architecture.svg)
+![WaveLink 的 28 次主线提交，文件依赖从 3 条增长到 346 条](docs/evolution.svg)
 
 ## 在本机试一遍
 
@@ -17,11 +17,49 @@ node src/cli.js .
 
 用浏览器打开 **`dist/index.html`**。第一份报告分析的是 GitScope 自己。
 
+## 加入架构图，GitScope 多了哪几条依赖？
+
+在「对比演化」里打开「架构演化」，起点选 [`8554531`](https://github.com/Whispertgx/GitScope/commit/85545313cedff4932bd5d0c0531dfce9cf0a5f27)，终点选 [`696bed1`](https://github.com/Whispertgx/GitScope/commit/696bed1680a985afc3a7f9b95a0c098df94cec11)。这是 GitScope 从 v0.6 到 v0.7 的改动。
+
+打开「包含测试」时，源码文件从 19 个增至 21 个，文件依赖从 21 条增至 25 条。点新增依赖的「终点 1 处」，能看到四条都来自 [`architecture.test.js`](tests/architecture.test.js)。关掉测试，两端就都是 8 条依赖。新界面在哪里接入的？点「查看区间代码差异」，选 `src/cli.js`，就能看到生成报告时拼接脚本的那一行。
+
+趋势图中每根柱子代表一次提交，颜色较亮的区间是当前选择。点柱子选终点，按住 Shift 点击选起点。点下方的指标可切换统计项，点「起点架构图」或「终点架构图」查看当时的目录、文件和引用位置。可以导出趋势 SVG，或导出包含各次提交指标和区间依赖变化的 JSON。
+
+## 把两个仓库放在一起看
+
+在 GitScope 目录下运行以下命令。已有仓库时，直接传入本地路径即可。
+
+```sh
+git clone https://github.com/Whispertgx/FieldLab.git ../FieldLab
+git clone https://github.com/Whispertgx/wavelink.git ../wavelink
+node src/cli.js . ../FieldLab ../wavelink
+```
+
+刷新报告，打开「对比演化」里的「仓库对比」。下表取自两个仓库的指定提交，包含测试文件。
+
+| 仓库                                                                                                         | 源码文件 | 文件依赖 | 引用位置 | 平均出度 | 被最多文件引用            |
+| ------------------------------------------------------------------------------------------------------------ | -------: | -------: | -------: | -------: | ------------------------- |
+| [FieldLab · `a4e34f8`](https://github.com/Whispertgx/FieldLab/tree/a4e34f88126e6b26c2556901e89a97958a23ac66) |       28 |       45 |       49 |     1.61 | `solver.js` · 11 个文件   |
+| [WaveLink · `adcd1c7`](https://github.com/Whispertgx/wavelink/tree/adcd1c7141778af58028c62c6677c42c1e7397f3) |       80 |      346 |      580 |     4.33 | `receiver.py` · 42 个文件 |
+
+点表格中的路径能打开源码。文件依赖按有方向的文件对去重，平均出度等于依赖数除以文件数。一个 Python 文件从同一模块导入四个名字，会留下四处引用，只增加一条依赖。两种语言的导入习惯不同，直接拿引用数给项目排质量高低容易误判。
+
+点 WaveLink 列的「看演化」，从 [`ffdd565`](https://github.com/Whispertgx/wavelink/commit/ffdd565291ca52e3c74e6d0a3dd1b697ac1ed1d5) 到 `adcd1c7` 就是页首的图。起点只有 4 个源码文件和 3 条文件依赖，点开当时的架构图，仍然能从 `tests/ → src/` 找到 [第 3 行的四个导入项](https://github.com/Whispertgx/wavelink/blob/ffdd565291ca52e3c74e6d0a3dd1b697ac1ed1d5/tests/test_baseband.py#L3)。
+
+### 旧版本怎样重建
+
+- [历史索引](src/evolution.js) 从 HEAD 沿第一父提交反向还原每棵文件树，复用相同版本的文件内容。即使导入语句没改，也会按当时存在的文件重新定位目标。不会检出旧版本或执行仓库代码。
+- [依赖变化](ui/evolution.js) 比较两个端点。新增、移除、引用次数变化和仅改名分开列出。改名沿用 Git 识别的记录，删除后重新创建的同名文件会分开追踪。中途新增又移除的依赖可以通过缩短区间查找。
+- 跨目录引用按顶层目录分组，根目录下的文件归在一起。取消「包含测试」会同时移除测试文件和与它们有关的引用。横向对比取各仓库自己的 HEAD，历史区间只在同一仓库内选择。
+- 每个仓库另有 6 MiB 的历史架构索引预算，优先保留近期版本。缺少历史源码、解析进程未完成或超限的快照会留空，无法选择。个别语法错误或未定位路径会提示，依赖统计可能偏低。`--history 0` 仍可对比多个仓库的当前版本。
+
 ## 580 处引用，为什么只有 6 条连线？
+
+![WaveLink 的目录依赖图，实验和测试都引用了 src，工具目录没有跨目录引用](docs/architecture.svg)
 
 上图由 GitScope v0.7 的「架构图」直接导出。[WaveLink 的这个版本](https://github.com/Whispertgx/wavelink/tree/adcd1c7141778af58028c62c6677c42c1e7397f3) 有 80 个已索引文件。把它们按顶层目录收起来，426 处跨目录引用合并成 6 条有向连线，另有 154 处留在目录内部。点 `experiments/` 就能看到其中的 106 处。
 
-用[下面的命令](#一条导入两个去处)生成 WaveLink 报告，打开「架构图」，试着追一条线。
+在报告中选择 WaveLink，打开「架构图」，试着追一条线。
 
 1. 点 `experiments/ → src/` 上的 **203**。箭头指向依赖项，数字表示源码位置数。点 [`acquisition_ber.py` 第 11 行](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/experiments/acquisition_ber.py#L11)，就能核对这条导入。
 2. 回到图里，按 `/` 搜索 `baseband.py`，回车展开它所在的目录。点「只看相邻」查看它引用了谁、又被谁引用。想单看业务代码，返回全图后取消勾选「包含测试」。
@@ -39,7 +77,7 @@ node src/cli.js .
 2. 在影响结果里搜 `cli.js`，点「顶层」。从 `collectCalls` 反向追到命令行入口要走六层。第三层有两处 `read`，分别处理 [HTML 内联脚本](src/analyze.js#L132) 和 [独立脚本](src/analyze.js#L139)。点任意一行查看原文。
 3. 清空搜索，点「测试」，检查哪些测试代码经过这条调用链。也可以把层级限制在前两层，先看最近的调用方。
 
-换成文件视角试一次。在「提交历史」搜 [`65362af`](https://github.com/Whispertgx/GitScope/commit/65362afe30dcf8142ded20f00f4ce3e74e4bc98b)，选中提交后点「分析变更影响」。这次改动只涉及 `src/calls.js`。选 `src/cli.js`，第三层可以切换两条等长的路径。[历史索引](src/history.js#L1) 用到了 `analyze.js` 的文件类型判断，[仓库扫描器](src/repository.js#L4) 则用它解析源码。两个文件都被命令行入口引用。
+换成文件视角试一次。在「提交历史」搜 [`65362af`](https://github.com/Whispertgx/GitScope/commit/65362afe30dcf8142ded20f00f4ce3e74e4bc98b)，选中提交后点「分析变更影响」。这次改动只涉及 `src/calls.js`。选 `src/cli.js`，第三层可以切换两条等长的路径。[历史索引](src/history.js#L1) 用到了 `analyze.js` 的文件类型判断，[仓库扫描器](src/repository.js#L5) 则用它解析源码。两个文件都被命令行入口引用。
 
 选好结果后，点「在架构图中查看」。从编号 **0** 的改动起点开始，逆着箭头读，就能依次找到受影响的调用方。文件路径默认在全图中高亮，勾选「只看路径」可以隐藏其他文件。函数路径会把同一个文件里的连续调用逐个画出来，所以这条路径比文件路径多了三层。
 
@@ -65,14 +103,7 @@ if (typeof text !== 'string' || text.length > limit) throw Error('实验文件�
 
 `if` 决定是否抛错，`||` 决定要不要继续检查长度。第 45 行的 `map` 回调则有自己的分支，只计入回调本身。
 
-要复现这张图，在 GitScope 目录下运行以下命令。
-
-```sh
-git clone https://github.com/Whispertgx/FieldLab.git ../FieldLab
-npm run demo
-```
-
-刷新报告，选择 FieldLab，打开「代码质量」。点 `decode` 查看 27 个判断如何分布在源码里，点行号回到对应的判断。图中使用的是 FieldLab 的 `a4e34f8`，其他版本的结果可能不同。
+按[多仓库示例](#把两个仓库放在一起看)生成报告后，选择 FieldLab，打开「代码质量」。点 `decode` 查看 27 个判断如何分布在源码里，点行号回到对应的判断。图中使用的是 FieldLab 的 `a4e34f8`，其他版本的结果可能不同。
 
 如果打算先补一组回归测试，可以再看「频繁改动」。这次 `decode` 没出现在里面，因为 `project.js` 只在一次提交中出现过。相比之下，[`app.js` 里的 `edit`](https://github.com/Whispertgx/FieldLab/blob/a4e34f88126e6b26c2556901e89a97958a23ac66/app.js#L167-L188) 圈复杂度为 22，所在文件改过 4 次。点「文件历史」就能逐次核对哪些改动涉及 `edit`。
 
@@ -131,14 +162,7 @@ node src/cli.js --history 0 .     # 只生成 HEAD 源码地图
 
 「文件引用」保留包入口，「函数调用」沿着显式转导出找到定义。上图把两个视图放到了一起。
 
-要复现上面的 WaveLink 示例，可以在 GitScope 目录中运行以下命令。已有本地仓库时，直接把它的路径传给最后一条命令。
-
-```sh
-git clone https://github.com/Whispertgx/wavelink.git ../wavelink
-node src/cli.js ../wavelink .
-```
-
-刷新报告，选 `noiseless_loopback.py`。打开「导入」，点 `ofdm_modulate` 定位到第 4 行第 39 列。再切到「函数调用」，选 `main`，点右侧的 `ofdm_modulate` 查看第 11 行的调用。上图对应 WaveLink 提交 `adcd1c7`，其他版本的行号可能不同。
+在[多仓库报告](#把两个仓库放在一起看)中切到 WaveLink，选 `noiseless_loopback.py`。打开「导入」，点 `ofdm_modulate` 定位到第 4 行第 39 列。再切到「函数调用」，选 `main`，点右侧的 `ofdm_modulate` 查看第 11 行的调用。上图对应 WaveLink 提交 `adcd1c7`，其他版本的行号可能不同。
 
 ## 怎么读图
 
