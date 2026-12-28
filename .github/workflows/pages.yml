@@ -1,0 +1,67 @@
+name: GitScope Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gitscope-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'Whispertgx/GitScope' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - name: Check out the public FieldLab snapshot
+        uses: actions/checkout@v6
+        with:
+          repository: Whispertgx/FieldLab
+          ref: a4e34f88126e6b26c2556901e89a97958a23ac66
+          fetch-depth: 0
+          persist-credentials: false
+          path: samples/FieldLab
+      - name: Check out the public WaveLink snapshot
+        uses: actions/checkout@v6
+        with:
+          repository: Whispertgx/wavelink
+          ref: c1da039816b0e5e307eb53b489dcac9e575d94a2
+          fetch-depth: 0
+          persist-credentials: false
+          path: samples/WaveLink
+      - run: npm run pages -- samples/FieldLab samples/WaveLink
+      - run: node --check dist/site/viewer.js
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
