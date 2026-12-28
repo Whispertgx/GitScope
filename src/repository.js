@@ -1,3 +1,4 @@
+import { indexEvolution } from './evolution.js'
 import { readHistory } from './history.js'
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
@@ -72,7 +73,7 @@ export function scan(dir, { history } = {}) {
   } catch {
     /* local-only repo */
   }
-  return {
+  const repo = {
     name: path.basename(path.resolve(dir)),
     rev,
     github,
@@ -80,4 +81,6 @@ export function scan(dir, { history } = {}) {
     ...analyze(sources),
     history: readHistory(git, rev, history),
   }
+  indexEvolution(repo.history, repo, items)
+  return repo
 }
