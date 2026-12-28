@@ -1,6 +1,44 @@
 'use strict'
-const repos = JSON.parse(document.getElementById('data').textContent)
 const $ = (id) => document.getElementById(id)
+const hosted = $('catalog') ? createSite(JSON.parse($('catalog').textContent)) : null
+const repos = hosted?.repos ?? JSON.parse($('data').textContent)
+const startParams = hosted && new URLSearchParams(location.search)
+let viewReady = false
+const publicViews = {
+  layout: 'source',
+  architecture: 'architecture',
+  history: 'history',
+  quality: 'quality',
+  impact: 'impact',
+  evolution: 'compare',
+}
+function bookmark(view, file, fn) {
+  if (!viewReady) return
+  const params = new URLSearchParams({ repo: repo.name.toLowerCase(), view })
+  if (file) params.set('file', file)
+  if (fn) {
+    params.set('fn', fn.name)
+    params.set('line', fn.line)
+  }
+  history.replaceState(null, '', '?' + params)
+}
+async function withLoading(action) {
+  const screen = $('loading')
+  screen.hidden = false
+  screen.querySelector('strong').textContent = '正在读取公开快照…'
+  try {
+    await action()
+    screen.hidden = true
+  } catch (error) {
+    console.error(error)
+    screen.querySelector('strong').textContent = '暂时无法打开快照，请检查网络后重试。'
+    const retry = button('q-link', '重新载入', () => {
+      retry.remove()
+      withLoading(action)
+    })
+    screen.append(retry)
+  }
+}
 const leaf = (path) => path.split('/').at(-1)
 const dir = (path) => path.slice(0, path.length - leaf(path).length)
 function el(tag, cls = '', text = '') {
@@ -77,6 +115,21 @@ function showView(name) {
     $(tab).setAttribute('aria-pressed', String(name === panel))
   }
   if (name === 'layout') wires()
+  if (viewReady) {
+    const view =
+      name === 'evolution' && !$('ev-evolve-body').hidden ? 'evolution' : publicViews[name]
+    bookmark(
+      view,
+      name === 'layout' ? active : null,
+      name === 'layout' ? routines.get(current) : null,
+    )
+    if (name !== 'layout')
+      document.title =
+        document.querySelector('.views [aria-pressed=true]').textContent +
+        ' · ' +
+        repo.name +
+        ' · GitScope'
+  }
 }
 let historyView, inspectFunction, architecture, restoreMap, mapVersion, viewSource
 function load(index) {
@@ -311,6 +364,7 @@ function visit(name, line = 0, id = null, back = false) {
   historyView.sync(name)
   current = id
   const f = files.get(active)
+  if (viewReady && !$('layout').hidden) bookmark('source', name, routines.get(id))
   $('impact-current').textContent = id ? '函数影响 ↗' : '文件影响 ↗'
   $('imports').hidden = !f.imports?.length
   $('imports').textContent = '导入 ' + (f.imports?.length || 0)
@@ -653,8 +707,17 @@ function display(view, line = 0, index = 0) {
 
 repos.forEach((r, i) => $('repo').add(new Option(r.name, i)))
 $('repo').onchange = () => {
-  active = null
-  load(+$('repo').value)
+  const i = Number($('repo').value)
+  const activate = () => {
+    active = null
+    load(i)
+  }
+  if (hosted && !repos[i].files)
+    withLoading(async () => {
+      await hosted.ensure(i)
+      activate()
+    })
+  else activate()
 }
 $('query').oninput = showFiles
 $('query').onkeydown = (e) => {
@@ -734,7 +797,60 @@ const comparison = mountComparison({
   openSource: (name) => viewSource(name),
   historyRange: (a, b) => historyView.openRange(a, b),
 })
-load(0)
+async function startSite() {
+  const index = Math.max(
+    0,
+    repos.findIndex((r) => r.name.toLowerCase() === startParams.get('repo')?.toLowerCase()),
+  )
+  const view = startParams.get('view') || 'architecture'
+  if (view === 'compare') await hosted.all()
+  else await hosted.ensure(index)
+  $('repo').value = index
+  load(index)
+  const { file, fn, missing } = entryFor(repo, startParams)
+  if (file) reveal(file.name, fn?.line, fn?.id)
+  viewReady = true
+  if (missing) {
+    const note = el('div', 'public-note', '此快照中没有找到链接指定的位置。')
+    note.append(button('q-link', '关闭', () => note.remove()))
+    document.body.append(note)
+  }
+  const routes = {
+    source: 'explore',
+    architecture: 'arch-tab',
+    history: 'timeline',
+    quality: 'review',
+    impact: 'impact-current',
+    compare: 'ev-compare',
+    evolution: 'ev-evolve',
+  }
+  for (const [id, target] of [
+    ['ev-compare', 'compare'],
+    ['ev-evolve', 'evolution'],
+  ])
+    $(id).addEventListener('click', () => bookmark(target))
+  if (view === 'quality' && fn?.complexity) inspectFunction(routines.get(fn.id))
+  else $(Object.hasOwn(routes, view) ? routes[view] : 'arch-tab').click()
+  if (file && ['quality', 'impact'].includes(view)) bookmark(view, file.name, fn)
+  for (const id of ['compare-tab', 'ev-compare']) {
+    $(id).addEventListener(
+      'click',
+      (e) => {
+        if (repos.every((r) => r.files)) return
+        e.stopImmediatePropagation()
+        withLoading(async () => {
+          await hosted.all()
+          $(id).click()
+        })
+      },
+      true,
+    )
+  }
+  if (view === 'source' && file && matchMedia('(max-width: 840px)').matches)
+    $('map').scrollIntoView()
+}
+if (hosted) await withLoading(startSite)
+else load(0)
 new ResizeObserver(wires).observe($('graph'))
 
 let archSize = ''
