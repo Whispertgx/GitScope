@@ -32,6 +32,7 @@
         <button id="explore">源码地图</button>
         <button id="timeline">提交历史</button>
         <button id="review">代码质量</button>
+        <button id="impact-tab">影响范围</button>
       </nav>
       <button id="about">索引说明</button>
     </header>
@@ -69,6 +70,7 @@
             <button id="back" aria-label="返回上一步" title="返回上一步">←</button>
             <h1 id="title"></h1>
             <button id="file-history" hidden></button>
+            <button id="impact-current" class="q-link">文件影响 ↗</button>
           </div>
           <div class="row controls">
             <div class="switch" role="group" aria-label="关系图类型">
@@ -163,6 +165,7 @@
           <div class="row change-files">
             <span id="change-count"></span>
             <select id="which-file" aria-label="查看变更文件"></select>
+            <button id="impact-changes" class="q-link">分析变更影响</button>
             <button id="open-source">查看当前源码 ↗</button>
           </div>
           <div class="row diff-head">
@@ -219,9 +222,56 @@
         行数按定义首尾计算，包含空行、注释和内层函数。复杂度只计算本函数的判断。文件改动按提交次数计算，含新增和改名。计数规则见「索引说明」。
       </p>
     </section>
+    <section id="impact" hidden aria-label="影响范围">
+      <div class="i-head">
+        <div class="i-controls">
+          <h2>分析起点</h2>
+          <select id="impact-kind" aria-label="起点类型">
+            <option value="file">文件</option>
+            <option value="function">函数</option>
+            <option value="range" disabled>历史变更</option>
+          </select>
+          <select id="impact-file" aria-label="起点文件"></select>
+          <select id="impact-fn" aria-label="起点函数"></select>
+          <button id="impact-export" title="导出所有结果和最短路径关系，不受列表筛选影响">
+            导出完整 JSON ↓
+          </button>
+        </div>
+        <details id="impact-projection" hidden></details>
+        <div id="impact-stats" role="group" aria-label="按影响类型筛选"></div>
+        <div id="impact-note"></div>
+      </div>
+      <div class="i-grid">
+        <section class="q-browser">
+          <div class="row q-tools">
+            <label class="search">
+              <input
+                type="search"
+                id="impact-search"
+                aria-label="搜索影响结果"
+                placeholder="搜索路径或名称"
+              />
+              <kbd>/</kbd>
+            </label>
+            <select id="impact-depth" aria-label="限制影响层级"></select>
+            <span id="impact-count" class="count" aria-live="polite"></span>
+          </div>
+          <div id="impact-list"></div>
+          <div id="impact-pages" class="row">
+            <button class="q-link" id="impact-prev">上一页</button>
+            <span id="impact-page" class="count"></span>
+            <button class="q-link" id="impact-next">下一页</button>
+          </div>
+        </section>
+        <section id="impact-path" aria-label="影响路径明细"></section>
+      </div>
+      <p class="q-note">
+        结果按当前版本的静态关系计算，包含测试，起点不计入结果。测试数量是其中的子集。要分析一次提交或两版之间的变更，请在「提交历史」点「分析变更影响」。
+      </p>
+    </section>
     <dialog id="details">
       <div class="row">
-        <h2>索引说明 · v0.5</h2>
+        <h2>索引说明 · v0.6</h2>
         <button id="close">关闭</button>
       </div>
       <div id="stats"></div>
@@ -251,6 +301,11 @@
       </p>
       <p>
         循环依赖按当前范围内能互相到达的文件分组，包含已解析的类型引用和动态导入。解析失败或路径无法定位时，结果可能不完整。
+      </p>
+      <p>
+        「影响范围」从起点反向查找引用方或调用方。直接依赖算一层，同一节点按最短距离计一次。
+        列表筛选不改变顶部统计和导出内容。历史变更按文件映射到当前版本，无法映射的文件会列在起点下方。
+        未定位调用和动态路径可能缺失，结果可用来挑选回归测试。
       </p>
       <div id="issues"></div>
     </dialog>
