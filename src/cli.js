@@ -44,6 +44,8 @@ if (!args.length || args.includes('--help')) {
           '\n' +
           ui('impact.js') +
           '\n' +
+          ui('architecture.js') +
+          '\n' +
           ui('viewer.js') +
           '</script>',
       )
