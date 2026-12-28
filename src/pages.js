@@ -1,8 +1,9 @@
 import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { scan } from './repository.js'
-import { reportShell, scriptData, ui, viewerCode } from './report.js'
+import { offlineReport, reportShell, scriptData, ui, viewerCode } from './report.js'
 import { graphAt } from '../ui/evolution.js'
 
 export const projects = [
@@ -40,7 +41,11 @@ export function publicSnapshot(repo, project, sha) {
     throw Error(project.name + ' 的来源或提交不符合发布清单')
   const history = repo.history
   if (!history?.frames?.length || history.shallow || history.frames.some((f) => f.gap))
-    throw Error(project.name + ' 需要完整的公开历史快照')
+    throw Error(
+      project.name +
+        ' 需要完整的公开历史快照 · ' +
+        (history?.frames?.find((f) => f.gap)?.gap ?? '请检查克隆深度'),
+    )
   if (
     project.fn &&
     !repo.files.find((f) => f.name === project.file)?.routines.some((fn) => fn.name === project.fn)
@@ -91,7 +96,8 @@ function projectCard(repo, project) {
     <p>${project.description}</p>
     <a class="graph" href="${link}evolution" aria-label="查看 ${project.name} 的架构演化">
       <div><span>文件依赖</span><strong>${counts.at(-1)}</strong></div>
-      <svg viewBox="0 0 300 82" aria-hidden="true">${bars}</svg>
+      <svg viewBox="0 0 300 82" preserveAspectRatio="none" aria-hidden="true">${bars}</svg>
+      <div class="axis"><span>${history[0].date}</span><span>${history.at(-1).date}</span></div>
       <div><span>${repo.files.length} 个文件</span><span>${history.length} 次提交</span></div>
     </a>
     <nav><a href="${link}source">源码地图</a><a href="${link}architecture">架构图</a><a href="${link}history">提交历史</a></nav>
@@ -106,16 +112,25 @@ export function buildSite(dirs, output, sha) {
   const emit = (name, data) => writeFileSync(resolve(output, name), data, { flag: 'wx' })
   const search = [],
     catalog = [],
+    snapshots = [],
     cards = []
   for (const [i, project] of projects.entries()) {
-    const snapshot = scan(dirs[i], { history: 150 })
+    let snapshot = scan(dirs[i], { history: 150 })
+    // Retry an interrupted interpreter once. A persistent gap still fails publication.
+    if (snapshot.history?.frames.some((f) => f.gap === '历史 Python 解析未完成')) {
+      console.warn(project.name, '历史 Python 解析中断，重试一次')
+      snapshot = scan(dirs[i], { history: 150 })
+    }
     if (!i) sha ??= snapshot.rev
     const repo = publicSnapshot(snapshot, project, project.rev ?? sha)
-    const filename = project.name.toLowerCase() + '-' + repo.rev.slice(0, 12) + '.json'
+    const filename = project.name.toLowerCase() + '-' + repo.rev.slice(0, 12) + '.json.gz'
     const data = JSON.stringify(repo)
     if (/\/(?:Users|home)\/[\w.-]+\/|\/private\/tmp\//.test(data))
       throw Error('检测到本机路径，请检查 ' + project.name)
-    emit(filename, data)
+    const compressed = gzipSync(data, { level: 9 })
+    emit(filename, compressed)
+    snapshots.push(repo)
+    console.log(project.name, Buffer.byteLength(data), 'bytes ->', compressed.length, 'gzip')
     catalog.push({ name: project.name, rev: repo.rev, filename })
     cards.push(projectCard(repo, project))
     for (const f of repo.files) {
@@ -132,18 +147,25 @@ export function buildSite(dirs, output, sha) {
       repo.history.frames.length + ' snapshots',
     )
   }
+  const offline = offlineReport(snapshots)
+  emit('GitScope-offline.html', offline)
   const tag = sha.slice(0, 12)
   emit(
     'index.html',
     ui('home.html')
       .replace('<!--projects-->', () => cards.join('\n'))
       .replace('<!--search-->', () => scriptData(search))
-      .replaceAll('SITE_VERSION', tag),
+      .replaceAll('SITE_VERSION', tag)
+      .replace('OFFLINE_SIZE', (Buffer.byteLength(offline) / 1048576).toFixed(1)),
   )
   emit('site.js', ui('site.js'))
   emit('viewer.js', `import {createSite,entryFor} from './site.js?v=${tag}'\n` + viewerCode())
   emit('style.css', ui('style.css'))
-  const html = reportShell(
+  emit('explore.html', hostedShell(catalog, tag))
+}
+
+export function hostedShell(catalog, tag) {
+  return reportShell(
     '<link rel="stylesheet" href="style.css?v=' + tag + '">',
     '<script type="application/json" id="catalog">' +
       scriptData(catalog) +
@@ -151,16 +173,16 @@ export function buildSite(dirs, output, sha) {
       tag +
       '"></script>',
   )
+    .replace("style-src 'unsafe-inline'", "style-src 'self' 'unsafe-inline'")
     .replace("script-src 'unsafe-inline'", "script-src 'self'; connect-src 'self'")
     .replace(
       '<body>',
       `<body class="public-report">
-      <div id="loading" role="status"><strong>正在读取公开快照…</strong><a href="./">返回仓库索引</a></div>
+      <div id="loading" role="status"><strong>正在读取公开快照…</strong><a href="GitScope-offline.html" download>下载离线报告</a><a href="./">返回仓库索引</a></div>
       <noscript><style>#loading{display:none}</style>请开启 JavaScript 后查看报告。</noscript>`,
     )
     .replace('<div class="brand">', '<a href="./" class="brand" aria-label="返回仓库索引">')
     .replace(/GitScope\s*<\/div>/, 'GitScope</a>')
-  emit('explore.html', html)
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
