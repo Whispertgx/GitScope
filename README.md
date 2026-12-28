@@ -2,7 +2,7 @@
 
 GitScope 把本地 Git 仓库做成一份离线 HTML 报告。改一个函数之前，可以先查谁在调用它，哪些模块依赖它，哪些测试值得重跑。
 
-![GitScope 自己的两条文件影响路径和六层函数调用链](docs/impact.svg)
+![WaveLink 的目录依赖图，实验和测试都引用了 src，工具目录没有跨目录引用](docs/architecture.svg)
 
 ## 在本机试一遍
 
@@ -17,7 +17,21 @@ node src/cli.js .
 
 用浏览器打开 **`dist/index.html`**。第一份报告分析的是 GitScope 自己。
 
+## 580 处引用，为什么只有 6 条连线？
+
+上图由 GitScope v0.7 的「架构图」直接导出。[WaveLink 的这个版本](https://github.com/Whispertgx/wavelink/tree/adcd1c7141778af58028c62c6677c42c1e7397f3) 有 80 个已索引文件。把它们按顶层目录收起来，426 处跨目录引用合并成 6 条有向连线，另有 154 处留在目录内部。点 `experiments/` 就能看到其中的 106 处。
+
+用[下面的命令](#一条导入两个去处)生成 WaveLink 报告，打开「架构图」，试着追一条线。
+
+1. 点 `experiments/ → src/` 上的 **203**。箭头指向依赖项，数字表示源码位置数。点 [`acquisition_ber.py` 第 11 行](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/experiments/acquisition_ber.py#L11)，就能核对这条导入。
+2. 回到图里，按 `/` 搜索 `baseband.py`，回车展开它所在的目录。点「只看相邻」查看它引用了谁、又被谁引用。想单看业务代码，返回全图后取消勾选「包含测试」。
+3. 拖动节点整理连线，滚轮缩放，按 `0` 让整张图回到画布内。「导出 SVG」保留当前筛选、布局和高亮，导出整张图，适合放进 README。
+
+[架构图](ui/architecture.js) 只画能静态定位的引用。比如 GitScope 的 [命令行入口](src/cli.js) 在生成报告时读取并拼接界面脚本，这些文件即使没有连线，也会在浏览器里一起运行。两个目录互相引用时，可以展开到文件，再到「代码质量」核对是否存在循环依赖。
+
 ## 改了 `collectCalls`，为什么要看命令行入口？
+
+![GitScope 自己的两条文件影响路径和六层函数调用链](docs/impact.svg)
 
 [`collectCalls`](src/calls.js) 从 JavaScript 和 TypeScript 源码中提取调用位置。命令行入口 [`cli.js`](src/cli.js) 没有直接用它，但生成报告要先扫描仓库、解析文件，最终会走到这个函数。
 
@@ -27,7 +41,7 @@ node src/cli.js .
 
 换成文件视角试一次。在「提交历史」搜 [`65362af`](https://github.com/Whispertgx/GitScope/commit/65362afe30dcf8142ded20f00f4ce3e74e4bc98b)，选中提交后点「分析变更影响」。这次改动只涉及 `src/calls.js`。选 `src/cli.js`，第三层可以切换两条等长的路径。[历史索引](src/history.js#L1) 用到了 `analyze.js` 的文件类型判断，[仓库扫描器](src/repository.js#L4) 则用它解析源码。两个文件都被命令行入口引用。
 
-这也解释了为什么两张图的层数不同。文件图保留模块之间的引用，函数图还会经过同一文件内部的调用。
+选好结果后，点「在架构图中查看」。从编号 **0** 的改动起点开始，逆着箭头读，就能依次找到受影响的调用方。文件路径默认在全图中高亮，勾选「只看路径」可以隐藏其他文件。函数路径会把同一个文件里的连续调用逐个画出来，所以这条路径比文件路径多了三层。
 
 ### 怎样读影响范围
 
