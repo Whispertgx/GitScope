@@ -1,5 +1,6 @@
+import { ui, viewerCode, scriptData, reportShell } from './report.js'
 import { depthOf, defaultDepth } from './history.js'
-import { readFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { scan } from './repository.js'
 
@@ -24,33 +25,14 @@ if (!args.length || args.includes('--help')) {
     }
     if (!dirs.length) throw Error('请指定本地 Git 仓库')
     for (const dir of dirs) repos.push(scan(dir, { history }))
-    const ui = (name) => readFileSync(new URL('../ui/' + name, import.meta.url), 'utf8')
-    const data = JSON.stringify(repos).replaceAll('<', '\\u003c')
-    const template = ui('index.html')
-    const style = /<link\s+rel="stylesheet"\s+href="style\.css"\s*\/?>/
-    const viewer = /<script\s+src="viewer\.js"\s*>\s*<\/script>/
-    if (!style.test(template) || !viewer.test(template)) throw Error('缺少报告模板资源')
-    const html = template
-      .replace(style, () => '<style>' + ui('style.css') + '</style>')
-      .replace(
-        viewer,
-        () =>
-          '<script type="application/json" id="data">' +
-          data +
-          '</script><script type="module">' +
-          ui('history.js') +
-          '\n' +
-          ui('quality.js') +
-          '\n' +
-          ui('impact.js') +
-          '\n' +
-          ui('architecture.js') +
-          '\n' +
-          ui('evolution.js') +
-          '\n' +
-          ui('viewer.js') +
-          '</script>',
-      )
+    const html = reportShell(
+      '<style>' + ui('style.css') + '</style>',
+      '<script type="application/json" id="data">' +
+        scriptData(repos) +
+        '</script><script type="module">' +
+        viewerCode() +
+        '</script>',
+    )
     mkdirSync('dist', { recursive: true })
     writeFileSync('dist/index.html', html)
     for (const r of repos)
