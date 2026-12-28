@@ -42,6 +42,8 @@ if (!args.length || args.includes('--help')) {
           '\n' +
           ui('quality.js') +
           '\n' +
+          ui('impact.js') +
+          '\n' +
           ui('viewer.js') +
           '</script>',
       )
