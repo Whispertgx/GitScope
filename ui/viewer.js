@@ -68,6 +68,7 @@ function showView(name) {
     ['explore', 'layout'],
     ['timeline', 'history'],
     ['review', 'quality'],
+    ['impact-tab', 'impact'],
   ]) {
     $(panel).hidden = name !== panel
     $(tab).setAttribute('aria-pressed', String(name === panel))
@@ -76,6 +77,7 @@ function showView(name) {
 }
 let syncHistory, inspectFunction
 function load(index) {
+  const keepImpact = !$('impact').hidden
   const keepQuality = !$('quality').hidden
   const keepTimeline = !$('history').hidden
   repo = repos[index]
@@ -98,7 +100,26 @@ function load(index) {
   filter()
   trail = []
   const tracks = historyTracks(repo.history?.commits ?? [])
+  function source(file, line = 0, id = null, column) {
+    showView('layout')
+    reveal(file, id ? routines.get(id).line : line, id)
+    if (column !== undefined) display('impact-site', line, column)
+    if (matchMedia('(max-width: 840px)').matches) $(line && !id ? 'proof' : 'map').scrollIntoView()
+  }
+  const impact = mountImpact({
+    $,
+    el,
+    button,
+    repo,
+    files,
+    routines,
+    tracks,
+    source,
+    active: () => ({ name: active, id: current }),
+    open: () => showView('impact'),
+  })
   syncHistory = mountHistory({
+    impact,
     $,
     el,
     button,
@@ -117,17 +138,14 @@ function load(index) {
     files,
     tracks,
     open: () => showView('quality'),
-    source: (file, line, id) => {
-      showView('layout')
-      reveal(file, id ? routines.get(id).line : line, id)
-      if (matchMedia('(max-width: 840px)').matches) $(line ? 'proof' : 'map').scrollIntoView()
-    },
+    source,
     history: (file) => {
       reveal(file)
       $('file-history').click()
     },
   })
   visit(initial())
+  if (keepImpact) $('impact-tab').click()
   if (keepQuality) $('review').click()
   if (keepTimeline && repo.history?.commits.length) $('timeline').click()
   const dynamic = repo.files.reduce((n, f) => n + f.dynamic, 0)
@@ -245,6 +263,7 @@ function visit(name, line = 0, id = null, back = false) {
   syncHistory(name)
   current = id
   const f = files.get(active)
+  $('impact-current').textContent = id ? '函数影响 ↗' : '文件影响 ↗'
   $('imports').hidden = !f.imports?.length
   $('imports').textContent = '导入 ' + (f.imports?.length || 0)
   unknown = id ? repo.unresolved.filter((c) => c.from === id) : []
@@ -518,7 +537,10 @@ function display(view, line = 0, index = 0) {
         ),
       )
     } else {
-      if (mode === 'import-site') {
+      if (mode === 'impact-site') {
+        column = index
+        head.append(button('active', '← 影响范围', () => $('impact-tab').click()))
+      } else if (mode === 'import-site') {
         column = index
         head.append(button('active', '← 导入', () => display('imports')))
       } else if (mode === 'site') {
@@ -595,11 +617,13 @@ $('query').onkeydown = (e) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  const target = !$('quality').hidden
-    ? $('quality-query')
-    : $('history').hidden
-      ? $('query')
-      : $('commit-query')
+  const target = !$('impact').hidden
+    ? $('impact-search')
+    : !$('quality').hidden
+      ? $('quality-query')
+      : $('history').hidden
+        ? $('query')
+        : $('commit-query')
   if (e.key === '/' && !$('details').open && document.activeElement !== target) {
     e.preventDefault()
     target.focus()
