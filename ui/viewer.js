@@ -66,6 +66,7 @@ function initial() {
 function showView(name) {
   for (const [tab, panel] of [
     ['explore', 'layout'],
+    ['arch-tab', 'architecture'],
     ['timeline', 'history'],
     ['review', 'quality'],
     ['impact-tab', 'impact'],
@@ -75,8 +76,9 @@ function showView(name) {
   }
   if (name === 'layout') wires()
 }
-let syncHistory, inspectFunction
+let syncHistory, inspectFunction, architecture
 function load(index) {
+  const keepArchitecture = !$('architecture').hidden
   const keepImpact = !$('impact').hidden
   const keepQuality = !$('quality').hidden
   const keepTimeline = !$('history').hidden
@@ -100,13 +102,28 @@ function load(index) {
   filter()
   trail = []
   const tracks = historyTracks(repo.history?.commits ?? [])
-  function source(file, line = 0, id = null, column) {
+  function source(file, line = 0, id = null, column, site = 'impact-site') {
     showView('layout')
     reveal(file, id ? routines.get(id).line : line, id)
-    if (column !== undefined) display('impact-site', line, column)
+    if (column !== undefined) display(site, line, column)
     if (matchMedia('(max-width: 840px)').matches) $(line && !id ? 'proof' : 'map').scrollIntoView()
   }
+  architecture = mountArchitecture({
+    $,
+    el,
+    button,
+    repo,
+    files,
+    groups: dependencyGroups,
+    source,
+    open: () => showView('architecture'),
+    impact: (file, id) => {
+      reveal(file, 0, id)
+      $('impact-current').click()
+    },
+  })
   const impact = mountImpact({
+    showPath: architecture.showPath,
     $,
     el,
     button,
@@ -145,6 +162,7 @@ function load(index) {
     },
   })
   visit(initial())
+  if (keepArchitecture) $('arch-tab').click()
   if (keepImpact) $('impact-tab').click()
   if (keepQuality) $('review').click()
   if (keepTimeline && repo.history?.commits.length) $('timeline').click()
@@ -537,7 +555,10 @@ function display(view, line = 0, index = 0) {
         ),
       )
     } else {
-      if (mode === 'impact-site') {
+      if (mode === 'architecture-site') {
+        column = index
+        head.append(button('active', '← 架构图', () => $('arch-tab').click()))
+      } else if (mode === 'impact-site') {
         column = index
         head.append(button('active', '← 影响范围', () => $('impact-tab').click()))
       } else if (mode === 'import-site') {
@@ -617,14 +638,21 @@ $('query').onkeydown = (e) => {
   }
 }
 document.addEventListener('keydown', (e) => {
-  const target = !$('impact').hidden
-    ? $('impact-search')
-    : !$('quality').hidden
-      ? $('quality-query')
-      : $('history').hidden
-        ? $('query')
-        : $('commit-query')
-  if (e.key === '/' && !$('details').open && document.activeElement !== target) {
+  const target = !$('architecture').hidden
+    ? $('arch-search')
+    : !$('impact').hidden
+      ? $('impact-search')
+      : !$('quality').hidden
+        ? $('quality-query')
+        : $('history').hidden
+          ? $('query')
+          : $('commit-query')
+  if (
+    e.key === '/' &&
+    !target.disabled &&
+    !$('details').open &&
+    document.activeElement !== target
+  ) {
     e.preventDefault()
     target.focus()
   }
@@ -659,3 +687,18 @@ $('about').onclick = () => $('details').showModal()
 $('close').onclick = () => $('details').close()
 load(0)
 new ResizeObserver(wires).observe($('graph'))
+
+let archSize = ''
+new ResizeObserver(
+  ([
+    {
+      contentRect: { width, height },
+    },
+  ]) => {
+    const size = width + 'x' + height
+    if (width && height && size !== archSize) {
+      archSize = size
+      architecture.fit()
+    }
+  },
+).observe($('arch-canvas'))
