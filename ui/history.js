@@ -127,7 +127,18 @@ export function compactRows(rows) {
   return result
 }
 
-export function mountHistory({ $, el, button, repo, files, active, reveal, showView, tracks }) {
+export function mountHistory({
+  $,
+  el,
+  button,
+  repo,
+  files,
+  active,
+  reveal,
+  showView,
+  tracks,
+  impact,
+}) {
   const data = repo.history
   const commits = data?.commits ?? []
   const byId = new Map(tracks.map((t) => [t.id, t]))
@@ -244,6 +255,14 @@ export function mountHistory({ $, el, button, repo, files, active, reveal, showV
       link.textContent = multi && parent ? 'GitHub 对比 ↗' : 'GitHub 提交 ↗'
     }
     const changes = compareRange(commits, base, end).filter((f) => !track || f.track === track.id)
+    $('impact-changes').disabled = !changes.length
+    $('impact-changes').onclick = () =>
+      impact({
+        changes,
+        base: commits[base]?.sha ?? commits[0].parent,
+        end: c.sha,
+        filtered: !!track,
+      })
     const selected = changes.find((f) => f.track === chosen) ?? changes[0]
     chosen = selected?.track
     $('which-file').replaceChildren()
