@@ -98,6 +98,7 @@ export function impactReport(repo, graph, trace, range) {
 }
 
 export function mountImpact({
+  showPath,
   $,
   el,
   button,
@@ -296,7 +297,10 @@ export function mountImpact({
   function pathView() {
     const path = impactPath(trace.reached, selected, choices)
     const title = el('div', 'row')
-    title.append(el('h2', '', '最短影响路径'), el('span', 'count', path.length - 1 + ' 层'))
+    title.append(
+      el('h2', '', '最短影响路径 · ' + (path.length - 1) + ' 层'),
+      button('q-link', '在架构图中查看 ↗', () => showPath(path, graph.kind)),
+    )
     panel.replaceChildren(title)
     for (const { node, via } of path) {
       const step = el('div', 'i-step')
