@@ -89,11 +89,28 @@ if (typeof document !== 'undefined' && document.getElementById('lookup')) lookup
 
 export function entryFor(repo, params) {
   const file = repo.files.find((f) => f.name === params.get('file'))
+  const line = Number(params.get('line'))
+  const valid = !params.has('line') || (Number.isInteger(line) && line > 0 && line <= file?.lines)
   const fn = file?.routines.find(
     (r) =>
       r.name === params.get('fn') && (!params.has('line') || r.line === Number(params.get('line'))),
   )
-  return { file, fn, missing: (params.has('file') && !file) || (params.has('fn') && !fn) }
+  return {
+    file,
+    fn,
+    line: valid && !params.has('fn') ? line : 0,
+    missing: (!valid && !fn) || (params.has('file') && !file) || (params.has('fn') && !fn),
+  }
+}
+
+export async function readSnapshot(response, filename) {
+  if (!filename.endsWith('.gz')) return response.json()
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  // A host may already have applied Content-Encoding: gzip.
+  if (bytes[0] !== 31 || bytes[1] !== 139) return JSON.parse(new TextDecoder().decode(bytes))
+  if (typeof DecompressionStream === 'undefined') throw Error('需要支持 gzip 解压的浏览器')
+  const decoded = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))
+  return new Response(decoded).json()
 }
 
 export function createSite(catalog, fetcher = fetch) {
@@ -106,7 +123,7 @@ export function createSite(catalog, fetcher = fetch) {
       const task = fetcher(meta.filename)
         .then(async (response) => {
           if (!response.ok) throw Error('HTTP ' + response.status)
-          const r = await response.json()
+          const r = await readSnapshot(response, meta.filename)
           if (
             r.name !== meta.name ||
             r.rev !== meta.rev ||
