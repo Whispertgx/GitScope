@@ -429,9 +429,19 @@ export function mountHistory({
       render()
     }
   }
-  return (name) => {
+  function openRange(first, last) {
+    track = null
+    chosen = null
+    full = false
+    base = first
+    end = last
+    $('commit-query').value = ''
+    switchView(true)
+  }
+  function sync(name) {
     const t = live.get(name)
     $('file-history').disabled = !t
     $('file-history').textContent = t ? '文件历史 · ' + t.indices.length : '范围内无改动'
   }
+  return { sync, openRange }
 }
