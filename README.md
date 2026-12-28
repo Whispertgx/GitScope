@@ -1,8 +1,22 @@
 # GitScope
 
+**[打开在线 Demo](https://whispertgx.github.io/GitScope/)**　·　[对比三个仓库](https://whispertgx.github.io/GitScope/explore.html?view=compare)　·　[本地使用](#在本机试一遍)
+
 GitScope 把一个或多个本地 Git 仓库做成一份离线 HTML 报告。你可以从一条依赖查到具体的导入语句，回到旧提交看它何时出现，也可以在改动函数前查找值得重跑的测试。
 
-![WaveLink 的 28 次主线提交，文件依赖从 3 条增长到 346 条](docs/evolution.svg)
+### 在浏览器里试一遍
+
+| 项目                                                                                           | 从这里开始                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [GitScope](https://whispertgx.github.io/GitScope/explore.html?repo=gitscope&view=architecture) | [改动 `collectCalls` 会影响谁？](https://whispertgx.github.io/GitScope/explore.html?repo=gitscope&view=impact&file=src/calls.js&fn=collectCalls) 在结果里搜 `cli.js`，查看从源码解析到命令行入口的调用链。 |
+| [FieldLab](https://whispertgx.github.io/GitScope/explore.html?repo=fieldlab&view=architecture) | [为什么 `decode` 只有 34 行，圈复杂度却是 28？](https://whispertgx.github.io/GitScope/explore.html?repo=fieldlab&view=quality&file=project.js&fn=decode) 点第 24 行，看一条条件语句贡献了几个判断。        |
+| [WaveLink](https://whispertgx.github.io/GitScope/explore.html?repo=wavelink&view=architecture) | [从 4 个源码文件到 89 个，依赖怎么变？](https://whispertgx.github.io/GitScope/explore.html?repo=wavelink&view=evolution) 选两次提交，点开各自的架构图。                                                    |
+
+首页按 `/` 搜索文件或函数。输入 `wavelink ofdm_modulate`，按回车跳到 Python 定义。复制地址栏中的链接就可以把这个位置发给别人。点左上角 GitScope 返回索引。
+
+![WaveLink 在 adcd1c7 及之前的 28 次主线提交，文件依赖从 3 条增长到 346 条](docs/evolution.svg)
+
+上图截取到 `adcd1c7`。在线版还包括之后 4 次提交，终点 [`c1da039`](https://github.com/Whispertgx/wavelink/commit/c1da039816b0e5e307eb53b489dcac9e575d94a2) 有 359 条文件依赖、597 处引用。
 
 ## 在本机试一遍
 
@@ -35,12 +49,12 @@ git clone https://github.com/Whispertgx/wavelink.git ../wavelink
 node src/cli.js . ../FieldLab ../wavelink
 ```
 
-刷新报告，打开「对比演化」里的「仓库对比」。下表取自两个仓库的指定提交，包含测试文件。
+刷新报告，打开「对比演化」里的「仓库对比」。下表对应在线示例的两个固定版本，包含测试文件。
 
 | 仓库                                                                                                         | 源码文件 | 文件依赖 | 引用位置 | 平均出度 | 被最多文件引用            |
 | ------------------------------------------------------------------------------------------------------------ | -------: | -------: | -------: | -------: | ------------------------- |
 | [FieldLab · `a4e34f8`](https://github.com/Whispertgx/FieldLab/tree/a4e34f88126e6b26c2556901e89a97958a23ac66) |       28 |       45 |       49 |     1.61 | `solver.js` · 11 个文件   |
-| [WaveLink · `adcd1c7`](https://github.com/Whispertgx/wavelink/tree/adcd1c7141778af58028c62c6677c42c1e7397f3) |       80 |      346 |      580 |     4.33 | `receiver.py` · 42 个文件 |
+| [WaveLink · `c1da039`](https://github.com/Whispertgx/wavelink/tree/c1da039816b0e5e307eb53b489dcac9e575d94a2) |       89 |      359 |      597 |     4.03 | `receiver.py` · 42 个文件 |
 
 点表格中的路径能打开源码。文件依赖按有方向的文件对去重，平均出度等于依赖数除以文件数。一个 Python 文件从同一模块导入四个名字，会留下四处引用，只增加一条依赖。两种语言的导入习惯不同，直接拿引用数给项目排质量高低容易误判。
 
@@ -59,7 +73,7 @@ node src/cli.js . ../FieldLab ../wavelink
 
 上图由 GitScope v0.7 的「架构图」直接导出。[WaveLink 的这个版本](https://github.com/Whispertgx/wavelink/tree/adcd1c7141778af58028c62c6677c42c1e7397f3) 有 80 个已索引文件。把它们按顶层目录收起来，426 处跨目录引用合并成 6 条有向连线，另有 154 处留在目录内部。点 `experiments/` 就能看到其中的 106 处。
 
-在报告中选择 WaveLink，打开「架构图」，试着追一条线。
+在在线报告中选择 WaveLink，打开「架构演化」，把终点调到 `adcd1c7`，再点「终点架构图」。也可以在本地分析这个提交，试着追一条线。
 
 1. 点 `experiments/ → src/` 上的 **203**。箭头指向依赖项，数字表示源码位置数。点 [`acquisition_ber.py` 第 11 行](https://github.com/Whispertgx/wavelink/blob/adcd1c7141778af58028c62c6677c42c1e7397f3/experiments/acquisition_ber.py#L11)，就能核对这条导入。
 2. 回到图里，按 `/` 搜索 `baseband.py`，回车展开它所在的目录。点「只看相邻」查看它引用了谁、又被谁引用。想单看业务代码，返回全图后取消勾选「包含测试」。
@@ -180,6 +194,21 @@ node src/cli.js --history 0 .     # 只生成 HEAD 源码地图
 [Python 分析器](src/python.py) 用 `ast` 收集作用域、导入和定义，再解析调用。它识别仓库根目录和 `src/` 下的模块、相对导入、别名、包入口、显式转导出、嵌套函数、异步函数、类方法和可追溯的实例。模块重名或绑定被重复改写时会保留不确定性。动态导入、通配导入展开、继承分派、装饰器改写及自定义模块搜索路径不在本版范围内。解析语法以本机 Python 版本为准。
 
 [网页与脚本分析器](src/analyze.js) 使用 Babel 和 parse5 读取 JS、TS、JSX、TSX 和 HTML。支持常见 ES 模块、CommonJS、Worker 和内联脚本。Worker 路径按声明文件所在目录估算。构建别名、运行时拼接的路径和 CSS 内部依赖没有展开。
+
+## 在线版怎么更新
+
+[Pages 工作流](.github/workflows/pages.yml) 在 `main` 更新时运行测试并构建站点。GitScope 分析触发构建的那次提交，FieldLab 和 WaveLink 固定在表中的提交。更新示例需要同步修改工作流和[发布清单](src/pages.js)中的版本号。
+
+首页只包含趋势、文件名和函数索引。打开项目后，浏览器从本站读取对应的 JSON 快照，跨仓库对比会加载其余快照。每个项目最多收录 150 次主线提交。公开版将提交作者显示为仓库内的编号，仍保留公开源码、历史版本和提交标题。站点没有上传入口，也不需要 GitHub 登录。
+
+本地预览需要上表所列版本的完整克隆。输出目录须为空，普通离线报告不会一同发布。
+
+```sh
+npm run pages -- ../FieldLab ../wavelink dist/site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist/site
+```
+
+打开 [本地预览](http://127.0.0.1:8000/)。分析自己的项目用前面的 `node src/cli.js` 即可，单文件报告仍可直接离线打开。
 
 ## 数据与测试
 
